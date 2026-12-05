@@ -67,6 +67,7 @@ export interface Reminder {
   id: string;
   userId?: string;
   recipientEmail?: string;
+  recipientTelegramChatId?: string;
   targetId?: string;
   targetType: ReminderTargetType;
   title: string;

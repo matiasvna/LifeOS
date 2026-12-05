@@ -35,6 +35,7 @@ function parseReminderDocument(doc: FirestoreRawDocument): ReminderDocument {
     documentPath: doc.name,
     userId: fields.userId?.stringValue,
     recipientEmail: fields.recipientEmail?.stringValue,
+    recipientTelegramChatId: fields.recipientTelegramChatId?.stringValue,
     targetId: fields.targetId?.stringValue,
     targetType:
       (fields.targetType?.stringValue as ReminderTargetType) ?? 'STANDALONE',

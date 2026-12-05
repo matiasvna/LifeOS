@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Lock,
   LogOut,
+  Send,
   Shield,
   WifiOff,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ import {
   type ReminderPreset,
 } from './components/RemindersView';
 import { TasksView } from './components/TasksView';
+import { TelegramModal } from './components/TelegramModal';
 import { useAuth } from './hooks/useAuth';
 import { useLifeOSData } from './hooks/useLifeOSData';
 import type { NavSection, Task } from './types';
@@ -52,6 +54,7 @@ export default function App() {
     null
   );
   const [accessModalOpen, setAccessModalOpen] = useState(false);
+  const [telegramModalOpen, setTelegramModalOpen] = useState(false);
 
   if (
     authState.loading ||
@@ -197,6 +200,22 @@ export default function App() {
               )}
             </div>
             <div className="flex items-center gap-0.5 flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => setTelegramModalOpen(true)}
+                title={
+                  data.telegramChatId
+                    ? `Telegram vinculado (${data.telegramChatId})`
+                    : 'Vincular Telegram'
+                }
+                className={`p-1.5 rounded-lg hover:bg-zinc-800 transition ${
+                  data.telegramChatId
+                    ? 'text-emerald-400 hover:text-emerald-300'
+                    : 'text-zinc-500 hover:text-zinc-100'
+                }`}
+              >
+                <Send className="w-4 h-4" />
+              </button>
               {authState.isAdmin && (
                 <button
                   type="button"
@@ -229,6 +248,18 @@ export default function App() {
               DEMO
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => setTelegramModalOpen(true)}
+            title="Configurar Telegram"
+            className={`p-2 rounded-lg bg-zinc-900 border border-zinc-800 ${
+              data.telegramChatId
+                ? 'text-emerald-400'
+                : 'text-zinc-400 hover:text-zinc-100'
+            }`}
+          >
+            <Send className="w-4 h-4" />
+          </button>
           {authState.isAdmin && (
             <button
               type="button"
@@ -313,6 +344,8 @@ export default function App() {
             <RemindersView
               reminders={data.reminders}
               userEmail={authState.user?.email ?? null}
+              telegramChatId={data.telegramChatId}
+              onOpenTelegramSettings={() => setTelegramModalOpen(true)}
               preset={reminderPreset}
               onClearPreset={() => setReminderPreset(null)}
               onCreate={data.createReminder}
@@ -362,6 +395,14 @@ export default function App() {
           onClose={() => setAccessModalOpen(false)}
         />
       )}
+
+      {/* Per-user Telegram Notification Settings Modal */}
+      <TelegramModal
+        open={telegramModalOpen}
+        currentChatId={data.telegramChatId}
+        onSave={data.saveTelegramChatId}
+        onClose={() => setTelegramModalOpen(false)}
+      />
     </div>
   );
 }

@@ -7,6 +7,11 @@ export interface Env {
   FIREBASE_PROJECT_ID: string;
   FIREBASE_CLIENT_EMAIL: string;
   FIREBASE_PRIVATE_KEY: string;
+  /** Brevo Transactional Email API (recommended for multi-tenant without custom domain) */
+  BREVO_API_KEY?: string;
+  BREVO_SENDER_EMAIL?: string;
+  BREVO_SENDER_NAME?: string;
+  /** Resend Email API (used if BREVO_API_KEY is not configured) */
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;
   /** Optional fallback email for legacy reminders without recipientEmail */
@@ -14,6 +19,7 @@ export interface Env {
   /** Public URL of the PWA for the CTA button inside reminder emails */
   APP_URL?: string;
   TELEGRAM_BOT_TOKEN?: string;
+  /** Optional fallback Telegram Chat ID for legacy reminders */
   TELEGRAM_CHAT_ID?: string;
   ENABLE_DEV_TRIGGER?: string;
   DEV_TRIGGER_SECRET?: string;
@@ -24,6 +30,7 @@ export interface ReminderDocument {
   documentPath: string;
   userId?: string;
   recipientEmail?: string;
+  recipientTelegramChatId?: string;
   targetId?: string;
   targetType: ReminderTargetType;
   title: string;

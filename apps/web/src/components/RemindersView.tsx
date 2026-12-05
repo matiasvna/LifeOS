@@ -37,6 +37,8 @@ export interface ReminderPreset {
 interface RemindersViewProps {
   reminders: Reminder[];
   userEmail: string | null;
+  telegramChatId: string;
+  onOpenTelegramSettings: () => void;
   preset: ReminderPreset | null;
   onClearPreset: () => void;
   onCreate: (input: ReminderInput) => Promise<void>;
@@ -84,6 +86,8 @@ function getQuickTrigger(kind: 'in15m' | 'in1h' | 'today19' | 'tomorrow9'): stri
 export function RemindersView({
   reminders,
   userEmail,
+  telegramChatId,
+  onOpenTelegramSettings,
   preset,
   onClearPreset,
   onCreate,
@@ -441,6 +445,19 @@ export function RemindersView({
                       );
                     })}
                   </div>
+                  {(channel === 'TELEGRAM' || channel === 'BOTH') &&
+                    !telegramChatId && (
+                      <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-amber-500/10 border border-amber-500/20 px-3 py-2 text-[11px] text-amber-200">
+                        <span>Aún no vinculaste tu Chat ID de Telegram.</span>
+                        <button
+                          type="button"
+                          onClick={onOpenTelegramSettings}
+                          className="font-medium underline underline-offset-2 text-amber-100 hover:text-white flex-shrink-0"
+                        >
+                          Vincular ahora
+                        </button>
+                      </div>
+                    )}
                 </div>
 
                 {/* Recurrence segmented pills */}
@@ -472,9 +489,15 @@ export function RemindersView({
 
               <div className="flex items-center justify-between px-5 py-3.5 pb-safe border-t border-zinc-800/80 bg-[#141417]">
                 <span className="text-[11px] text-zinc-500 truncate pr-2">
-                  {(channel === 'EMAIL' || channel === 'BOTH') && userEmail
-                    ? `Destino: ${userEmail}`
-                    : `Hora local (${localTz})`}
+                  {channel === 'TELEGRAM'
+                    ? telegramChatId
+                      ? `Telegram ID: ${telegramChatId}`
+                      : 'Falta vincular Telegram'
+                    : channel === 'BOTH'
+                      ? `${userEmail ?? 'Email'} + Telegram`
+                      : userEmail
+                        ? `Destino: ${userEmail}`
+                        : `Hora local (${localTz})`}
                 </span>
                 <div className="flex items-center gap-2">
                   <button

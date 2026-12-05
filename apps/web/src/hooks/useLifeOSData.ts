@@ -8,6 +8,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  setDoc,
   Timestamp,
   updateDoc,
   where,
@@ -27,6 +28,7 @@ import type {
 } from '../types';
 
 const DEMO_DATA_KEY = 'lifeos_demo_data_v2';
+const DEMO_TELEGRAM_KEY = 'lifeos_demo_telegram_chat_id';
 
 function createInitialDemoData(): {
   folders: TaskFolder[];
@@ -200,6 +202,7 @@ export function useLifeOSData(
   const [tasks, setTasks] = useState<Task[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [telegramChatId, setTelegramChatId] = useState<string>('');
   const [syncError, setSyncError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -212,6 +215,7 @@ export function useLifeOSData(
       setTasks([]);
       setNotes([]);
       setReminders([]);
+      setTelegramChatId('');
       setLoading(false);
       return;
     }
@@ -222,6 +226,7 @@ export function useLifeOSData(
       setTasks(initial.tasks);
       setNotes(initial.notes);
       setReminders(initial.reminders);
+      setTelegramChatId(localStorage.getItem(DEMO_TELEGRAM_KEY) ?? '');
       setSyncError(null);
       setLoading(false);
       return;
@@ -315,6 +320,21 @@ export function useLifeOSData(
       }
     );
 
+    const unsubSettings = onSnapshot(
+      doc(db, 'users', uid, 'settings', 'notifications'),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          setTelegramChatId(
+            data.telegramChatId ? String(data.telegramChatId) : ''
+          );
+        } else {
+          setTelegramChatId('');
+        }
+      },
+      () => undefined
+    );
+
     const unsubReminders = onSnapshot(
       remindersQuery,
       (snapshot) => {
@@ -326,6 +346,9 @@ export function useLifeOSData(
               userId: data.userId ? String(data.userId) : undefined,
               recipientEmail: data.recipientEmail
                 ? String(data.recipientEmail)
+                : undefined,
+              recipientTelegramChatId: data.recipientTelegramChatId
+                ? String(data.recipientTelegramChatId)
                 : undefined,
               targetId: data.targetId ? String(data.targetId) : undefined,
               targetType:
@@ -351,6 +374,7 @@ export function useLifeOSData(
       unsubFolders();
       unsubTasks();
       unsubNotes();
+      unsubSettings();
       unsubReminders();
     };
   }, [enabled, demoMode, uid]);
@@ -545,6 +569,25 @@ export function useLifeOSData(
     await deleteDoc(doc(db, 'users', uid, 'notes', id));
   };
 
+  // --- USER NOTIFICATION SETTINGS ---
+  const saveTelegramChatId = async (chatId: string) => {
+    const cleaned = chatId.trim();
+    if (demoMode || !db || !uid) {
+      setTelegramChatId(cleaned);
+      localStorage.setItem(DEMO_TELEGRAM_KEY, cleaned);
+      return;
+    }
+
+    await setDoc(
+      doc(db, 'users', uid, 'settings', 'notifications'),
+      {
+        telegramChatId: cleaned,
+        updatedAt: Timestamp.fromDate(new Date()),
+      },
+      { merge: true }
+    );
+  };
+
   // --- REMINDERS CRUD (Root collection with strict userId + recipientEmail) ---
   const createReminder = async (input: ReminderInput) => {
     const now = new Date();
@@ -552,6 +595,7 @@ export function useLifeOSData(
       const created: Reminder = {
         id: `rem-${crypto.randomUUID()}`,
         recipientEmail: userEmail ?? 'demo@ejemplo.com',
+        recipientTelegramChatId: telegramChatId || undefined,
         ...input,
         createdAt: now,
       };
@@ -575,6 +619,9 @@ export function useLifeOSData(
       recurrence: input.recurrence,
       createdAt: Timestamp.fromDate(now),
     };
+    if (telegramChatId) {
+      payload.recipientTelegramChatId = telegramChatId;
+    }
     if (input.targetId) {
       payload.targetId = input.targetId;
     }
@@ -596,6 +643,9 @@ export function useLifeOSData(
       userId: uid,
       recipientEmail: userEmail,
     };
+    if (telegramChatId) {
+      payload.recipientTelegramChatId = telegramChatId;
+    }
     if (patch.targetId !== undefined) payload.targetId = patch.targetId;
     if (patch.targetType !== undefined) payload.targetType = patch.targetType;
     if (patch.title !== undefined) payload.title = patch.title;
@@ -625,8 +675,10 @@ export function useLifeOSData(
     tasks,
     notes,
     reminders,
+    telegramChatId,
     loading,
     syncError,
+    saveTelegramChatId,
     createFolder,
     deleteFolder,
     createTask,
