@@ -27,10 +27,11 @@ import type {
   TaskInput,
 } from '../types';
 
-const DEMO_DATA_KEY = 'lifeos_demo_data_v2';
-const DEMO_TELEGRAM_KEY = 'lifeos_demo_telegram_chat_id';
-
-function createInitialDemoData(): {
+/**
+ * Pure in-memory, read-only preview dataset for Demo Mode.
+ * Contains zero internal details and never writes to Firestore or localStorage.
+ */
+function createStaticDemoPreview(): {
   folders: TaskFolder[];
   tasks: Task[];
   notes: Note[];
@@ -44,18 +45,18 @@ function createInitialDemoData(): {
 
   return {
     folders: [
-      { id: 'folder-personal', name: 'Personal', color: 'emerald', createdAt: yesterday },
-      { id: 'folder-trabajo', name: 'Trabajo', color: 'sky', createdAt: yesterday },
-      { id: 'folder-casa', name: 'Casa', color: 'amber', createdAt: yesterday },
+      { id: 'demo-f-personal', name: 'Personal', color: 'emerald', createdAt: yesterday },
+      { id: 'demo-f-trabajo', name: 'Trabajo', color: 'sky', createdAt: yesterday },
+      { id: 'demo-f-casa', name: 'Casa', color: 'amber', createdAt: yesterday },
     ],
     tasks: [
       {
         id: 'demo-task-1',
-        title: 'Organizar prioridades de la semana',
-        description: '- Revisar pendientes\n- Definir bloques de foco',
+        title: 'Preparar presentación del lunes',
+        description: '- Revisar métricas principales\n- Ajustar slides finales',
         status: 'DOING',
         priority: 'HIGH',
-        folderId: 'folder-trabajo',
+        folderId: 'demo-f-trabajo',
         dueDate: inTwoHours,
         createdAt: yesterday,
         updatedAt: now,
@@ -66,30 +67,29 @@ function createInitialDemoData(): {
         description: '',
         status: 'TODO',
         priority: 'MEDIUM',
-        folderId: 'folder-casa',
+        folderId: 'demo-f-casa',
         dueDate: tomorrow,
         createdAt: yesterday,
         updatedAt: now,
       },
       {
         id: 'demo-task-3',
-        title: 'Instalar PWA LifeOS en el iPhone',
-        description:
-          'Abrir desde Safari → Compartir → **Agregar a pantalla de inicio**.',
+        title: 'Sacar turno de control anual',
+        description: 'Llamar por la mañana para confirmar horario.',
         status: 'TODO',
         priority: 'LOW',
-        folderId: 'folder-personal',
+        folderId: 'demo-f-personal',
         dueDate: inThreeDays,
         createdAt: now,
         updatedAt: now,
       },
       {
         id: 'demo-task-4',
-        title: 'Configurar Cloudflare Worker',
-        description: 'Cron cada 1 minuto conectado a Firestore y Resend.',
+        title: 'Ordenar escritorio',
+        description: '',
         status: 'DONE',
-        priority: 'HIGH',
-        folderId: 'folder-trabajo',
+        priority: 'LOW',
+        folderId: 'demo-f-casa',
         dueDate: yesterday,
         createdAt: yesterday,
         updatedAt: now,
@@ -98,23 +98,31 @@ function createInitialDemoData(): {
     notes: [
       {
         id: 'demo-note-1',
-        title: 'Checklist personal',
+        title: 'Objetivos del mes',
         content:
-          '# Ideas\n\n> Mantener todo simple y ordenado.\n\n- [x] Armar carpetas por área de vida\n- [ ] Instalar en iPhone como PWA',
-        tags: ['lifeos', 'personal'],
+          '# Enfoque\n\n> Menos ruido, más claridad.\n\n- [x] Organizar tareas por carpeta\n- [ ] Mantener rutina de entrenamiento\n- [ ] Leer 20 minutos antes de dormir',
+        tags: ['personal', 'habitos'],
         pinned: true,
         createdAt: yesterday,
+        updatedAt: now,
+      },
+      {
+        id: 'demo-note-2',
+        title: 'Lista de lectura',
+        content:
+          '## Pendientes\n- Deep Work\n- Atomic Habits\n- Make Time',
+        tags: ['libros'],
+        pinned: false,
+        createdAt: now,
         updatedAt: now,
       },
     ],
     reminders: [
       {
         id: 'demo-rem-1',
-        recipientEmail: 'demo@ejemplo.com',
-        targetId: 'demo-task-1',
         targetType: 'TASK',
-        title: 'Revisar pendientes de la semana',
-        message: 'Elegí 3 prioridades para cerrar hoy.',
+        title: 'Enviar presentación al equipo',
+        message: 'Confirmar que todos tengan acceso al documento.',
         triggerAt: inTwoHours,
         status: 'PENDING',
         channel: 'EMAIL',
@@ -123,67 +131,17 @@ function createInitialDemoData(): {
       },
       {
         id: 'demo-rem-2',
-        recipientEmail: 'demo@ejemplo.com',
         targetType: 'STANDALONE',
-        title: 'Check-in diario de foco',
-        message: 'Revisar tareas en curso.',
+        title: 'Planificar prioridades del día',
+        message: 'Elegir 3 tareas clave para enfocarse.',
         triggerAt: tomorrow,
         status: 'PENDING',
-        channel: 'EMAIL',
+        channel: 'BOTH',
         recurrence: 'DAILY',
         createdAt: now,
       },
     ],
   };
-}
-
-function loadDemoData() {
-  try {
-    const raw = localStorage.getItem(DEMO_DATA_KEY);
-    if (!raw) return createInitialDemoData();
-    const parsed = JSON.parse(raw) as {
-      folders?: Array<Record<string, unknown>>;
-      tasks: Array<Record<string, unknown>>;
-      notes: Array<Record<string, unknown>>;
-      reminders: Array<Record<string, unknown>>;
-    };
-    return {
-      folders: (parsed.folders ?? []).map((f) => ({
-        id: String(f.id ?? ''),
-        name: String(f.name ?? ''),
-        color: (f.color as FolderColor) ?? 'zinc',
-        createdAt: toDate(f.createdAt) ?? new Date(),
-      })),
-      tasks: parsed.tasks.map((t) => ({
-        ...(t as unknown as Task),
-        folderId: t.folderId ? String(t.folderId) : null,
-        dueDate: toDate(t.dueDate),
-        createdAt: toDate(t.createdAt) ?? new Date(),
-        updatedAt: toDate(t.updatedAt) ?? new Date(),
-      })),
-      notes: parsed.notes.map((n) => ({
-        ...(n as unknown as Note),
-        createdAt: toDate(n.createdAt) ?? new Date(),
-        updatedAt: toDate(n.updatedAt) ?? new Date(),
-      })),
-      reminders: parsed.reminders.map((r) => ({
-        ...(r as unknown as Reminder),
-        triggerAt: toDate(r.triggerAt) ?? new Date(),
-        createdAt: toDate(r.createdAt) ?? new Date(),
-      })),
-    };
-  } catch {
-    return createInitialDemoData();
-  }
-}
-
-function saveDemoData(data: {
-  folders: TaskFolder[];
-  tasks: Task[];
-  notes: Note[];
-  reminders: Reminder[];
-}) {
-  localStorage.setItem(DEMO_DATA_KEY, JSON.stringify(data));
 }
 
 /**
@@ -192,6 +150,7 @@ function saveDemoData(data: {
  *   `/users/{uid}/folders`, `/users/{uid}/tasks`, `/users/{uid}/notes`
  * - Reminders live in root `/reminders` tagged with `userId` & `recipientEmail`
  *   so the Cloudflare Worker can run a single Cron query for all tenants.
+ * - In Demo Mode, returns read-only static preview data with zero writes.
  */
 export function useLifeOSData(
   user: User | null,
@@ -221,12 +180,12 @@ export function useLifeOSData(
     }
 
     if (demoMode || !db || !uid) {
-      const initial = loadDemoData();
-      setFolders(initial.folders);
-      setTasks(initial.tasks);
-      setNotes(initial.notes);
-      setReminders(initial.reminders);
-      setTelegramChatId(localStorage.getItem(DEMO_TELEGRAM_KEY) ?? '');
+      const preview = createStaticDemoPreview();
+      setFolders(preview.folders);
+      setTasks(preview.tasks);
+      setNotes(preview.notes);
+      setReminders(preview.reminders);
+      setTelegramChatId('');
       setSyncError(null);
       setLoading(false);
       return;
@@ -247,7 +206,6 @@ export function useLifeOSData(
       collection(db, 'users', uid, 'notes'),
       orderBy('updatedAt', 'desc')
     );
-    // Filter strictly by userId and sort in memory (no composite index delay)
     const remindersQuery = query(
       collection(db, 'reminders'),
       where('userId', '==', uid)
@@ -379,57 +337,19 @@ export function useLifeOSData(
     };
   }, [enabled, demoMode, uid]);
 
-  const persistDemo = (
-    nextFolders: TaskFolder[],
-    nextTasks: Task[],
-    nextNotes: Note[],
-    nextReminders: Reminder[]
-  ) => {
-    saveDemoData({
-      folders: nextFolders,
-      tasks: nextTasks,
-      notes: nextNotes,
-      reminders: nextReminders,
-    });
-  };
-
-  // --- FOLDERS CRUD ---
+  // --- FOLDERS CRUD (disabled in read-only Demo Mode) ---
   const createFolder = async (input: TaskFolderInput): Promise<string> => {
-    const now = new Date();
-    if (demoMode || !db || !uid) {
-      const id = `folder-${crypto.randomUUID()}`;
-      const created: TaskFolder = {
-        id,
-        name: input.name.trim(),
-        color: input.color,
-        createdAt: now,
-      };
-      const next = [...folders, created];
-      setFolders(next);
-      persistDemo(next, tasks, notes, reminders);
-      return id;
-    }
-
+    if (demoMode || !db || !uid) return '';
     const ref = await addDoc(collection(db, 'users', uid, 'folders'), {
       name: input.name.trim(),
       color: input.color,
-      createdAt: Timestamp.fromDate(now),
+      createdAt: Timestamp.fromDate(new Date()),
     });
     return ref.id;
   };
 
   const deleteFolder = async (id: string) => {
-    if (demoMode || !db || !uid) {
-      const nextFolders = folders.filter((f) => f.id !== id);
-      const nextTasks = tasks.map((t) =>
-        t.folderId === id ? { ...t, folderId: null } : t
-      );
-      setFolders(nextFolders);
-      setTasks(nextTasks);
-      persistDemo(nextFolders, nextTasks, notes, reminders);
-      return;
-    }
-
+    if (demoMode || !db || !uid) return;
     const firestore = db;
     const ownerUid = uid;
     await deleteDoc(doc(firestore, 'users', ownerUid, 'folders', id));
@@ -446,32 +366,14 @@ export function useLifeOSData(
 
   // --- TASKS CRUD ---
   const createTask = async (input: TaskInput) => {
+    if (demoMode || !db || !uid) return;
     const now = new Date();
-    const folderId = input.folderId ?? null;
-    if (demoMode || !db || !uid) {
-      const created: Task = {
-        id: `task-${crypto.randomUUID()}`,
-        title: input.title,
-        description: input.description,
-        status: input.status,
-        priority: input.priority,
-        folderId,
-        dueDate: input.dueDate,
-        createdAt: now,
-        updatedAt: now,
-      };
-      const next = [created, ...tasks];
-      setTasks(next);
-      persistDemo(folders, next, notes, reminders);
-      return;
-    }
-
     await addDoc(collection(db, 'users', uid, 'tasks'), {
       title: input.title,
       description: input.description,
       status: input.status,
       priority: input.priority,
-      folderId,
+      folderId: input.folderId ?? null,
       dueDate: toUtcTimestamp(input.dueDate),
       createdAt: Timestamp.fromDate(now),
       updatedAt: Timestamp.fromDate(now),
@@ -479,18 +381,9 @@ export function useLifeOSData(
   };
 
   const updateTask = async (id: string, patch: Partial<TaskInput>) => {
-    const now = new Date();
-    if (demoMode || !db || !uid) {
-      const next = tasks.map((t) =>
-        t.id === id ? { ...t, ...patch, updatedAt: now } : t
-      );
-      setTasks(next);
-      persistDemo(folders, next, notes, reminders);
-      return;
-    }
-
+    if (demoMode || !db || !uid) return;
     const payload: Record<string, unknown> = {
-      updatedAt: Timestamp.fromDate(now),
+      updatedAt: Timestamp.fromDate(new Date()),
     };
     if (patch.title !== undefined) payload.title = patch.title;
     if (patch.description !== undefined) payload.description = patch.description;
@@ -500,37 +393,18 @@ export function useLifeOSData(
     if (patch.dueDate !== undefined) {
       payload.dueDate = toUtcTimestamp(patch.dueDate);
     }
-
     await updateDoc(doc(db, 'users', uid, 'tasks', id), payload);
   };
 
   const deleteTask = async (id: string) => {
-    if (demoMode || !db || !uid) {
-      const next = tasks.filter((t) => t.id !== id);
-      setTasks(next);
-      persistDemo(folders, next, notes, reminders);
-      return;
-    }
+    if (demoMode || !db || !uid) return;
     await deleteDoc(doc(db, 'users', uid, 'tasks', id));
   };
 
   // --- NOTES CRUD ---
   const createNote = async (input: NoteInput): Promise<string> => {
+    if (demoMode || !db || !uid) return '';
     const now = new Date();
-    if (demoMode || !db || !uid) {
-      const id = `note-${crypto.randomUUID()}`;
-      const created: Note = {
-        id,
-        ...input,
-        createdAt: now,
-        updatedAt: now,
-      };
-      const next = [created, ...notes];
-      setNotes(next);
-      persistDemo(folders, tasks, next, reminders);
-      return id;
-    }
-
     const ref = await addDoc(collection(db, 'users', uid, 'notes'), {
       title: input.title,
       content: input.content,
@@ -543,70 +417,35 @@ export function useLifeOSData(
   };
 
   const updateNote = async (id: string, patch: Partial<NoteInput>) => {
-    const now = new Date();
-    if (demoMode || !db || !uid) {
-      const next = notes.map((n) =>
-        n.id === id ? { ...n, ...patch, updatedAt: now } : n
-      );
-      setNotes(next);
-      persistDemo(folders, tasks, next, reminders);
-      return;
-    }
-
+    if (demoMode || !db || !uid) return;
     await updateDoc(doc(db, 'users', uid, 'notes', id), {
       ...patch,
-      updatedAt: Timestamp.fromDate(now),
+      updatedAt: Timestamp.fromDate(new Date()),
     });
   };
 
   const deleteNote = async (id: string) => {
-    if (demoMode || !db || !uid) {
-      const next = notes.filter((n) => n.id !== id);
-      setNotes(next);
-      persistDemo(folders, tasks, next, reminders);
-      return;
-    }
+    if (demoMode || !db || !uid) return;
     await deleteDoc(doc(db, 'users', uid, 'notes', id));
   };
 
   // --- USER NOTIFICATION SETTINGS ---
   const saveTelegramChatId = async (chatId: string) => {
-    const cleaned = chatId.trim();
-    if (demoMode || !db || !uid) {
-      setTelegramChatId(cleaned);
-      localStorage.setItem(DEMO_TELEGRAM_KEY, cleaned);
-      return;
-    }
-
+    if (demoMode || !db || !uid) return;
     await setDoc(
       doc(db, 'users', uid, 'settings', 'notifications'),
       {
-        telegramChatId: cleaned,
+        telegramChatId: chatId.trim(),
         updatedAt: Timestamp.fromDate(new Date()),
       },
       { merge: true }
     );
   };
 
-  // --- REMINDERS CRUD (Root collection with strict userId + recipientEmail) ---
+  // --- REMINDERS CRUD ---
   const createReminder = async (input: ReminderInput) => {
+    if (demoMode || !db || !uid || !userEmail) return;
     const now = new Date();
-    if (demoMode || !db || !uid || !userEmail) {
-      const created: Reminder = {
-        id: `rem-${crypto.randomUUID()}`,
-        recipientEmail: userEmail ?? 'demo@ejemplo.com',
-        recipientTelegramChatId: telegramChatId || undefined,
-        ...input,
-        createdAt: now,
-      };
-      const next = [...reminders, created].sort(
-        (a, b) => a.triggerAt.getTime() - b.triggerAt.getTime()
-      );
-      setReminders(next);
-      persistDemo(folders, tasks, notes, next);
-      return;
-    }
-
     const payload: Record<string, unknown> = {
       userId: uid,
       recipientEmail: userEmail,
@@ -625,20 +464,11 @@ export function useLifeOSData(
     if (input.targetId) {
       payload.targetId = input.targetId;
     }
-
     await addDoc(collection(db, 'reminders'), payload);
   };
 
   const updateReminder = async (id: string, patch: Partial<ReminderInput>) => {
-    if (demoMode || !db || !uid || !userEmail) {
-      const next = reminders
-        .map((r) => (r.id === id ? { ...r, ...patch } : r))
-        .sort((a, b) => a.triggerAt.getTime() - b.triggerAt.getTime());
-      setReminders(next);
-      persistDemo(folders, tasks, notes, next);
-      return;
-    }
-
+    if (demoMode || !db || !uid || !userEmail) return;
     const payload: Record<string, unknown> = {
       userId: uid,
       recipientEmail: userEmail,
@@ -656,17 +486,11 @@ export function useLifeOSData(
     if (patch.status !== undefined) payload.status = patch.status;
     if (patch.channel !== undefined) payload.channel = patch.channel;
     if (patch.recurrence !== undefined) payload.recurrence = patch.recurrence;
-
     await updateDoc(doc(db, 'reminders', id), payload);
   };
 
   const deleteReminder = async (id: string) => {
-    if (demoMode || !db) {
-      const next = reminders.filter((r) => r.id !== id);
-      setReminders(next);
-      persistDemo(folders, tasks, notes, next);
-      return;
-    }
+    if (demoMode || !db || !uid) return;
     await deleteDoc(doc(db, 'reminders', id));
   };
 

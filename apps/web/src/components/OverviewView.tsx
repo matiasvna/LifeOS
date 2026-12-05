@@ -28,6 +28,7 @@ interface OverviewViewProps {
   tasks: Task[];
   notes: Note[];
   reminders: Reminder[];
+  readOnly?: boolean;
   onNavigate: (section: NavSection) => void;
   onToggleTaskDone: (task: Task) => void;
 }
@@ -59,6 +60,7 @@ export function OverviewView({
   tasks,
   notes,
   reminders,
+  readOnly = false,
   onNavigate,
   onToggleTaskDone,
 }: OverviewViewProps) {
@@ -135,24 +137,26 @@ export function OverviewView({
             {greeting}
           </h1>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => onNavigate('tasks')}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
-          >
-            <Plus className="w-4 h-4" />
-            Nueva tarea
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('reminders')}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#111113] hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
-          >
-            <Bell className="w-4 h-4 text-zinc-400" />
-            Recordatorio
-          </button>
-        </div>
+        {!readOnly && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('tasks')}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
+            >
+              <Plus className="w-4 h-4" />
+              Nueva tarea
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('reminders')}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#111113] hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
+            >
+              <Bell className="w-4 h-4 text-zinc-400" />
+              Recordatorio
+            </button>
+          </div>
+        )}
       </div>
 
       {/* KPI Strip */}
@@ -305,9 +309,10 @@ export function OverviewView({
                   >
                     <button
                       type="button"
-                      onClick={() => onToggleTaskDone(task)}
+                      disabled={readOnly}
+                      onClick={() => !readOnly && onToggleTaskDone(task)}
                       aria-label="Completar tarea"
-                      className="w-4 h-4 rounded-full border border-zinc-600 hover:border-emerald-400 flex-shrink-0 transition"
+                      className="w-4 h-4 rounded-full border border-zinc-600 hover:border-emerald-400 flex-shrink-0 transition disabled:opacity-50 disabled:cursor-default disabled:hover:border-zinc-600"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">

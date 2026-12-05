@@ -1,5 +1,4 @@
-import { useState, type FormEvent } from 'react';
-import { ArrowRight, Lock, Mail } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { LifeOSLogo } from './LifeOSLogo';
 import type { AuthState } from '../hooks/useAuth';
 
@@ -8,26 +7,6 @@ interface LoginScreenProps {
 }
 
 export function LoginScreen({ authState }: LoginScreenProps) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [isRegister, setIsRegister] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !password.trim()) return;
-    setSubmitting(true);
-    try {
-      if (isRegister) {
-        await authState.registerWithEmail(email.trim(), password);
-      } else {
-        await authState.signInWithEmail(email.trim(), password);
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   return (
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">
       <div className="w-full max-w-[390px] rounded-2xl bg-[#111113] border border-zinc-800/90 p-7 shadow-2xl shadow-black/50">
@@ -37,16 +16,6 @@ export function LoginScreen({ authState }: LoginScreenProps) {
             Tareas, calendario, notas y recordatorios en tiempo real.
           </p>
         </div>
-
-        {!authState.isFirebaseConfigured && (
-          <div className="mb-5 rounded-xl bg-zinc-900 border border-zinc-800 p-3 text-xs text-zinc-300 leading-relaxed">
-            <strong className="font-medium text-zinc-100">
-              Firebase sin configurar:
-            </strong>{' '}
-            podés usar el Modo Demo o completar{' '}
-            <code className="text-zinc-200">apps/web/.env.local</code>.
-          </div>
-        )}
 
         {authState.error && (
           <div className="mb-5 rounded-xl bg-rose-500/10 border border-rose-500/25 p-3 text-xs text-rose-300">
@@ -81,58 +50,19 @@ export function LoginScreen({ authState }: LoginScreenProps) {
           Continuar con Google
         </button>
 
-        <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-zinc-800/90" />
-          <span className="text-[11px] text-zinc-500">o con email</span>
-          <div className="h-px flex-1 bg-zinc-800/90" />
+        {/* Private invite notice */}
+        <div className="mt-5 rounded-xl bg-zinc-950/90 border border-zinc-800/80 p-4 text-center">
+          <div className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-zinc-900 border border-zinc-800 mb-2.5">
+            <Lock className="w-3.5 h-3.5 text-zinc-400" />
+          </div>
+          <p className="text-xs font-medium text-zinc-200">
+            Solicitar ingreso al Pela
+          </p>
+          <p className="text-[11px] text-zinc-500 mt-1 leading-relaxed">
+            Plataforma privada por invitación. Pedile acceso para habilitar tu
+            cuenta de Google.
+          </p>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="relative">
-            <Mail className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="tu@email.com"
-              disabled={!authState.isFirebaseConfigured}
-              className="w-full rounded-xl bg-zinc-950 border border-zinc-800 pl-10 pr-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition disabled:opacity-50"
-            />
-          </div>
-
-          <div className="relative">
-            <Lock className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Contraseña"
-              disabled={!authState.isFirebaseConfigured}
-              className="w-full rounded-xl bg-zinc-950 border border-zinc-800 pl-10 pr-3.5 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500 transition disabled:opacity-50"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={!authState.isFirebaseConfigured || submitting}
-            className="w-full flex items-center justify-center gap-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-medium text-sm py-2.5 px-4 transition disabled:opacity-45 disabled:cursor-not-allowed"
-          >
-            {isRegister ? 'Crear cuenta' : 'Ingresar'}
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </form>
-
-        {authState.isFirebaseConfigured && (
-          <button
-            type="button"
-            onClick={() => setIsRegister((v) => !v)}
-            className="w-full mt-3.5 text-xs text-zinc-500 hover:text-zinc-200 transition text-center"
-          >
-            {isRegister
-              ? '¿Ya tenés cuenta? Iniciar sesión'
-              : '¿Primera vez? Crear cuenta'}
-          </button>
-        )}
 
         <div className="mt-5 pt-4 border-t border-zinc-800/80 text-center">
           <button
@@ -140,7 +70,7 @@ export function LoginScreen({ authState }: LoginScreenProps) {
             onClick={authState.enterDemoMode}
             className="text-xs text-zinc-500 hover:text-zinc-200 transition"
           >
-            Explorar sin cuenta (Modo Demo local)
+            Ver vista previa (Demo)
           </button>
         </div>
       </div>

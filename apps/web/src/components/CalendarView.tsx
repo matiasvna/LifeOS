@@ -17,6 +17,7 @@ import type { Reminder, Task } from '../types';
 interface CalendarViewProps {
   tasks: Task[];
   reminders: Reminder[];
+  readOnly?: boolean;
   onQuickReminderForDay: (day: Date) => void;
 }
 
@@ -42,6 +43,7 @@ function getMondayStart(date: Date): Date {
 export function CalendarView({
   tasks,
   reminders,
+  readOnly = false,
   onQuickReminderForDay,
 }: CalendarViewProps) {
   const today = useMemo(() => startOfLocalDay(new Date()), []);
@@ -280,14 +282,16 @@ export function CalendarView({
                 {formatLocalDate(selectedDay)}
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={() => onQuickReminderForDay(selectedDay)}
-              className="inline-flex items-center gap-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-100 px-3 py-1.5 transition"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Aviso
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => onQuickReminderForDay(selectedDay)}
+                className="inline-flex items-center gap-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-100 px-3 py-1.5 transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Aviso
+              </button>
+            )}
           </div>
 
           <div className="mt-4 space-y-2 flex-1">

@@ -92,8 +92,7 @@ export default function App() {
             no está autorizada para ingresar a esta instancia privada de LifeOS.
           </p>
           <p className="text-[11px] text-zinc-500 mt-2">
-            Pedile al administrador que habilite tu correo desde el panel de
-            accesos.
+            Solicitá ingreso al Pela para habilitar tu cuenta.
           </p>
           <button
             type="button"
@@ -200,22 +199,24 @@ export default function App() {
               )}
             </div>
             <div className="flex items-center gap-0.5 flex-shrink-0">
-              <button
-                type="button"
-                onClick={() => setTelegramModalOpen(true)}
-                title={
-                  data.telegramChatId
-                    ? `Telegram vinculado (${data.telegramChatId})`
-                    : 'Vincular Telegram'
-                }
-                className={`p-1.5 rounded-lg hover:bg-zinc-800 transition ${
-                  data.telegramChatId
-                    ? 'text-emerald-400 hover:text-emerald-300'
-                    : 'text-zinc-500 hover:text-zinc-100'
-                }`}
-              >
-                <Send className="w-4 h-4" />
-              </button>
+              {!authState.demoMode && (
+                <button
+                  type="button"
+                  onClick={() => setTelegramModalOpen(true)}
+                  title={
+                    data.telegramChatId
+                      ? `Telegram vinculado (${data.telegramChatId})`
+                      : 'Vincular Telegram'
+                  }
+                  className={`p-1.5 rounded-lg hover:bg-zinc-800 transition ${
+                    data.telegramChatId
+                      ? 'text-emerald-400 hover:text-emerald-300'
+                      : 'text-zinc-500 hover:text-zinc-100'
+                  }`}
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              )}
               {authState.isAdmin && (
                 <button
                   type="button"
@@ -245,21 +246,23 @@ export default function App() {
         <div className="flex items-center gap-1.5">
           {authState.demoMode && (
             <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 border border-zinc-700">
-              DEMO
+              VISTA PREVIA
             </span>
           )}
-          <button
-            type="button"
-            onClick={() => setTelegramModalOpen(true)}
-            title="Configurar Telegram"
-            className={`p-2 rounded-lg bg-zinc-900 border border-zinc-800 ${
-              data.telegramChatId
-                ? 'text-emerald-400'
-                : 'text-zinc-400 hover:text-zinc-100'
-            }`}
-          >
-            <Send className="w-4 h-4" />
-          </button>
+          {!authState.demoMode && (
+            <button
+              type="button"
+              onClick={() => setTelegramModalOpen(true)}
+              title="Configurar Telegram"
+              className={`p-2 rounded-lg bg-zinc-900 border border-zinc-800 ${
+                data.telegramChatId
+                  ? 'text-emerald-400'
+                  : 'text-zinc-400 hover:text-zinc-100'
+              }`}
+            >
+              <Send className="w-4 h-4" />
+            </button>
+          )}
           {authState.isAdmin && (
             <button
               type="button"
@@ -284,6 +287,21 @@ export default function App() {
       {/* Main Content */}
       <main className="flex-1 lg:pl-60 pb-24 lg:pb-10">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
+          {authState.demoMode && (
+            <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl bg-[#111113] border border-zinc-800 px-4 py-2.5 text-xs text-zinc-400">
+              <span>
+                Vista previa de solo lectura · No se guarda ningún dato.
+              </span>
+              <button
+                type="button"
+                onClick={() => void authState.signOut()}
+                className="text-zinc-100 font-medium hover:underline underline-offset-2 self-start sm:self-auto"
+              >
+                Iniciar sesión con Google →
+              </button>
+            </div>
+          )}
+
           {data.syncError && (
             <div className="mb-5 rounded-xl bg-rose-500/10 border border-rose-500/25 p-3.5 text-xs text-rose-300">
               {data.syncError}
@@ -296,6 +314,7 @@ export default function App() {
               tasks={data.tasks}
               notes={data.notes}
               reminders={data.reminders}
+              readOnly={authState.demoMode}
               onNavigate={setSection}
               onToggleTaskDone={handleToggleTaskDone}
             />
@@ -305,6 +324,7 @@ export default function App() {
             <TasksView
               folders={data.folders}
               tasks={data.tasks}
+              readOnly={authState.demoMode}
               onCreateFolder={data.createFolder}
               onDeleteFolder={data.deleteFolder}
               onCreate={data.createTask}
@@ -318,6 +338,7 @@ export default function App() {
             <CalendarView
               tasks={data.tasks}
               reminders={data.reminders}
+              readOnly={authState.demoMode}
               onQuickReminderForDay={(day) => {
                 const trigger = new Date(day);
                 trigger.setHours(9, 0, 0, 0);
@@ -333,6 +354,7 @@ export default function App() {
           {section === 'notes' && (
             <NotesView
               notes={data.notes}
+              readOnly={authState.demoMode}
               onCreate={data.createNote}
               onUpdate={data.updateNote}
               onDelete={data.deleteNote}
@@ -345,6 +367,7 @@ export default function App() {
               reminders={data.reminders}
               userEmail={authState.user?.email ?? null}
               telegramChatId={data.telegramChatId}
+              readOnly={authState.demoMode}
               onOpenTelegramSettings={() => setTelegramModalOpen(true)}
               preset={reminderPreset}
               onClearPreset={() => setReminderPreset(null)}
@@ -396,13 +419,15 @@ export default function App() {
         />
       )}
 
-      {/* Per-user Telegram Notification Settings Modal */}
-      <TelegramModal
-        open={telegramModalOpen}
-        currentChatId={data.telegramChatId}
-        onSave={data.saveTelegramChatId}
-        onClose={() => setTelegramModalOpen(false)}
-      />
+      {/* Per-user Telegram Notification Settings Modal (hidden in Demo) */}
+      {!authState.demoMode && (
+        <TelegramModal
+          open={telegramModalOpen}
+          currentChatId={data.telegramChatId}
+          onSave={data.saveTelegramChatId}
+          onClose={() => setTelegramModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

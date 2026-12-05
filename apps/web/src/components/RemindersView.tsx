@@ -38,6 +38,7 @@ interface RemindersViewProps {
   reminders: Reminder[];
   userEmail: string | null;
   telegramChatId: string;
+  readOnly?: boolean;
   onOpenTelegramSettings: () => void;
   preset: ReminderPreset | null;
   onClearPreset: () => void;
@@ -87,6 +88,7 @@ export function RemindersView({
   reminders,
   userEmail,
   telegramChatId,
+  readOnly = false,
   onOpenTelegramSettings,
   preset,
   onClearPreset,
@@ -221,14 +223,16 @@ export function RemindersView({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
-          >
-            <Plus className="w-4 h-4" />
-            Nuevo aviso
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
+            >
+              <Plus className="w-4 h-4" />
+              Nuevo aviso
+            </button>
+          )}
         </div>
       </div>
 
@@ -287,24 +291,26 @@ export function RemindersView({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-0.5 flex-shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(rem)}
-                      title="Editar"
-                      className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void onDelete(rem.id)}
-                      title="Eliminar"
-                      className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  {!readOnly && (
+                    <div className="flex items-center gap-0.5 flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(rem)}
+                        title="Editar"
+                        className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void onDelete(rem.id)}
+                        title="Eliminar"
+                        className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 

@@ -15,6 +15,7 @@ import type { Note, NoteInput } from '../types';
 
 interface NotesViewProps {
   notes: Note[];
+  readOnly?: boolean;
   onCreate: (input: NoteInput) => Promise<string>;
   onUpdate: (id: string, patch: Partial<NoteInput>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -27,6 +28,7 @@ interface NotesViewProps {
 
 export function NotesView({
   notes,
+  readOnly = false,
   onCreate,
   onUpdate,
   onDelete,
@@ -130,14 +132,16 @@ export function NotesView({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleCreateNote}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
-        >
-          <Plus className="w-4 h-4" />
-          Nueva nota
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={handleCreateNote}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
+          >
+            <Plus className="w-4 h-4" />
+            Nueva nota
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[540px]">
@@ -245,76 +249,79 @@ export function NotesView({
                   Editada: {formatLocalDateTime(activeNote.updatedAt)}
                 </span>
 
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewMode((v) => !v)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
-                      previewMode
-                        ? 'bg-zinc-800 text-zinc-100 border-zinc-700'
-                        : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-100'
-                    }`}
-                  >
-                    {previewMode ? (
-                      <>
-                        <FileEdit className="w-3.5 h-3.5" /> Editar
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="w-3.5 h-3.5" /> Vista previa
-                      </>
-                    )}
-                  </button>
+                {!readOnly && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMode((v) => !v)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
+                        previewMode
+                          ? 'bg-zinc-800 text-zinc-100 border-zinc-700'
+                          : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-100'
+                      }`}
+                    >
+                      {previewMode ? (
+                        <>
+                          <FileEdit className="w-3.5 h-3.5" /> Editar
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="w-3.5 h-3.5" /> Vista previa
+                        </>
+                      )}
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void onUpdate(activeNote.id, {
-                        pinned: !activeNote.pinned,
-                      })
-                    }
-                    title={activeNote.pinned ? 'Desfijar' : 'Fijar'}
-                    className={`p-1.5 rounded-lg border transition ${
-                      activeNote.pinned
-                        ? 'bg-amber-500/10 text-amber-300 border-amber-500/25'
-                        : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-100'
-                    }`}
-                  >
-                    <Pin className="w-4 h-4" />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void onUpdate(activeNote.id, {
+                          pinned: !activeNote.pinned,
+                        })
+                      }
+                      title={activeNote.pinned ? 'Desfijar' : 'Fijar'}
+                      className={`p-1.5 rounded-lg border transition ${
+                        activeNote.pinned
+                          ? 'bg-amber-500/10 text-amber-300 border-amber-500/25'
+                          : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-100'
+                      }`}
+                    >
+                      <Pin className="w-4 h-4" />
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onQuickReminder({
-                        targetId: activeNote.id,
-                        targetType: 'NOTE',
-                        title: activeNote.title,
-                      })
-                    }
-                    title="Crear recordatorio"
-                    className="p-1.5 rounded-lg bg-zinc-950 text-zinc-400 border border-zinc-800 hover:text-zinc-100 transition"
-                  >
-                    <BellPlus className="w-4 h-4" />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onQuickReminder({
+                          targetId: activeNote.id,
+                          targetType: 'NOTE',
+                          title: activeNote.title,
+                        })
+                      }
+                      title="Crear recordatorio"
+                      className="p-1.5 rounded-lg bg-zinc-950 text-zinc-400 border border-zinc-800 hover:text-zinc-100 transition"
+                    >
+                      <BellPlus className="w-4 h-4" />
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteNote(activeNote.id)}
-                    title="Eliminar nota"
-                    className="p-1.5 rounded-lg bg-zinc-950 text-zinc-400 border border-zinc-800 hover:text-rose-400 hover:border-rose-500/30 transition"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteNote(activeNote.id)}
+                      title="Eliminar nota"
+                      className="p-1.5 rounded-lg bg-zinc-950 text-zinc-400 border border-zinc-800 hover:text-rose-400 hover:border-rose-500/30 transition"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="mt-3.5 space-y-3 flex-1 flex flex-col">
                 <input
                   type="text"
+                  readOnly={readOnly}
                   value={titleDraft}
                   onChange={(e) => setTitleDraft(e.target.value)}
-                  onBlur={handleSaveDraft}
+                  onBlur={() => !readOnly && void handleSaveDraft()}
                   placeholder="Título de la nota..."
                   className="w-full bg-transparent text-lg sm:text-xl font-semibold text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
                 />
@@ -323,15 +330,16 @@ export function NotesView({
                   <Tag className="w-3.5 h-3.5 text-zinc-500 flex-shrink-0" />
                   <input
                     type="text"
+                    readOnly={readOnly}
                     value={tagsDraft}
                     onChange={(e) => setTagsDraft(e.target.value)}
-                    onBlur={handleSaveDraft}
+                    onBlur={() => !readOnly && void handleSaveDraft()}
                     placeholder="Etiquetas separadas por coma..."
                     className="w-full bg-transparent text-xs text-zinc-300 placeholder:text-zinc-600 focus:outline-none"
                   />
                 </div>
 
-                {previewMode ? (
+                {previewMode || readOnly ? (
                   <div
                     className="markdown-body flex-1 rounded-xl bg-zinc-950/80 border border-zinc-800/80 p-4 overflow-y-auto min-h-[280px]"
                     dangerouslySetInnerHTML={{
@@ -348,15 +356,17 @@ export function NotesView({
                   />
                 )}
 
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={handleSaveDraft}
-                    className="rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-100 px-3.5 py-2 transition"
-                  >
-                    Guardar cambios
-                  </button>
-                </div>
+                {!readOnly && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={handleSaveDraft}
+                      className="rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-100 px-3.5 py-2 transition"
+                    >
+                      Guardar cambios
+                    </button>
+                  </div>
+                )}
               </div>
             </>
           )}
