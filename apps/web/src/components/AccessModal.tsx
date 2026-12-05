@@ -218,9 +218,8 @@ export function AccessModal({ open, adminEmail, onClose }: AccessModalProps) {
 
         {/* Footer note */}
         <div className="px-5 py-3 pb-safe border-t border-zinc-800/80 bg-[#141417] text-[11px] text-zinc-500 leading-relaxed">
-          Para que Resend entregue mails a correos distintos al dueño de la
-          cuenta Resend, recordá verificar un dominio propio en{' '}
-          <code className="text-zinc-400">RESEND_FROM_EMAIL</code>.
+          Cada cuenta autorizada entra en su propio espacio privado y recibe sus
+          avisos por Email y Telegram sin cruzarse con otros usuarios.
         </div>
       </div>
     </div>
