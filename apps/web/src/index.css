@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #09090b;
+    color: #f4f4f5;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input[type='datetime-local']::-webkit-calendar-picker-indicator {
+    filter: invert(0.8);
+    cursor: pointer;
+    opacity: 0.7;
+  }
+  input[type='datetime-local']::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+  }
+
+  /* Minimalist scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(161, 161, 170, 0.2);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(161, 161, 170, 0.35);
+  }
+}
+
+/* iOS safe-area helpers */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+/* Markdown preview styles */
+.markdown-body h1 {
+  @apply text-xl font-semibold text-zinc-100 mt-4 mb-2 tracking-tight;
+}
+.markdown-body h2 {
+  @apply text-base font-semibold text-zinc-100 mt-3 mb-1.5;
+}
+.markdown-body h3 {
+  @apply text-sm font-semibold text-zinc-200 mt-2.5 mb-1;
+}
+.markdown-body p {
+  @apply text-sm text-zinc-300 leading-relaxed mb-2.5;
+}
+.markdown-body ul {
+  @apply list-disc list-inside text-sm text-zinc-300 space-y-1 mb-2.5;
+}
+.markdown-body code {
+  @apply px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200 text-xs font-mono;
+}
+.markdown-body blockquote {
+  @apply border-l-2 border-zinc-700 pl-3 italic text-zinc-400 my-2.5;
+}
+.markdown-body a {
+  @apply text-zinc-100 underline underline-offset-2 hover:text-white;
+}

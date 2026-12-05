@@ -1,0 +1,367 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  BellPlus,
+  Eye,
+  FileEdit,
+  Pin,
+  Plus,
+  Search,
+  Tag,
+  Trash2,
+} from 'lucide-react';
+import { formatLocalDateTime } from '../lib/dates';
+import { renderMarkdown } from '../lib/markdown';
+import type { Note, NoteInput } from '../types';
+
+interface NotesViewProps {
+  notes: Note[];
+  onCreate: (input: NoteInput) => Promise<string>;
+  onUpdate: (id: string, patch: Partial<NoteInput>) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
+  onQuickReminder: (preset: {
+    targetId: string;
+    targetType: 'NOTE';
+    title: string;
+  }) => void;
+}
+
+export function NotesView({
+  notes,
+  onCreate,
+  onUpdate,
+  onDelete,
+  onQuickReminder,
+}: NotesViewProps) {
+  const [search, setSearch] = useState('');
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    notes[0]?.id ?? null
+  );
+  const [previewMode, setPreviewMode] = useState(false);
+
+  const [titleDraft, setTitleDraft] = useState('');
+  const [contentDraft, setContentDraft] = useState('');
+  const [tagsDraft, setTagsDraft] = useState('');
+
+  const allTags = useMemo(() => {
+    const set = new Set<string>();
+    notes.forEach((n) => n.tags.forEach((t) => set.add(t)));
+    return Array.from(set).sort();
+  }, [notes]);
+
+  const filteredNotes = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return [...notes]
+      .filter((n) => {
+        if (selectedTag && !n.tags.includes(selectedTag)) return false;
+        if (!q) return true;
+        return (
+          n.title.toLowerCase().includes(q) ||
+          n.content.toLowerCase().includes(q) ||
+          n.tags.some((t) => t.toLowerCase().includes(q))
+        );
+      })
+      .sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return b.updatedAt.getTime() - a.updatedAt.getTime();
+      });
+  }, [notes, search, selectedTag]);
+
+  const activeNote = useMemo(
+    () => notes.find((n) => n.id === selectedId) ?? null,
+    [notes, selectedId]
+  );
+
+  useEffect(() => {
+    if (!selectedId && filteredNotes.length > 0) {
+      setSelectedId(filteredNotes[0].id);
+    }
+  }, [filteredNotes, selectedId]);
+
+  useEffect(() => {
+    if (activeNote) {
+      setTitleDraft(activeNote.title);
+      setContentDraft(activeNote.content);
+      setTagsDraft(activeNote.tags.join(', '));
+    }
+  }, [activeNote?.id]);
+
+  const handleCreateNote = async () => {
+    const id = await onCreate({
+      title: 'Nueva nota',
+      content: '# Título\n\nEscribí tus ideas en **Markdown**...',
+      tags: [],
+      pinned: false,
+    });
+    setSelectedId(id);
+    setPreviewMode(false);
+  };
+
+  const handleSaveDraft = async () => {
+    if (!activeNote) return;
+    const parsedTags = tagsDraft
+      .split(',')
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean);
+    await onUpdate(activeNote.id, {
+      title: titleDraft.trim() || 'Sin título',
+      content: contentDraft,
+      tags: Array.from(new Set(parsedTags)),
+    });
+  };
+
+  const handleDeleteNote = async (id: string) => {
+    await onDelete(id);
+    if (selectedId === id) {
+      const remaining = notes.filter((n) => n.id !== id);
+      setSelectedId(remaining[0]?.id ?? null);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-semibold text-zinc-100 tracking-tight">
+            Notas
+          </h1>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Editor Markdown con etiquetas y fijado
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCreateNote}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
+        >
+          <Plus className="w-4 h-4" />
+          Nueva nota
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[540px]">
+        {/* Left pane */}
+        <div className="lg:col-span-4 rounded-2xl bg-[#111113] border border-zinc-800/80 p-3.5 flex flex-col gap-3">
+          <div className="relative">
+            <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar notas o #tags..."
+              className="w-full rounded-lg bg-zinc-950 border border-zinc-800 pl-9 pr-3 py-2 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-zinc-500"
+            />
+          </div>
+
+          {allTags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSelectedTag(null)}
+                className={`text-[11px] px-2.5 py-1 rounded-md border transition ${
+                  selectedTag === null
+                    ? 'bg-zinc-800 text-zinc-100 border-zinc-700'
+                    : 'bg-transparent text-zinc-500 border-zinc-800 hover:text-zinc-200'
+                }`}
+              >
+                Todas
+              </button>
+              {allTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() =>
+                    setSelectedTag(selectedTag === tag ? null : tag)
+                  }
+                  className={`text-[11px] px-2.5 py-1 rounded-md border transition ${
+                    selectedTag === tag
+                      ? 'bg-zinc-800 text-zinc-100 border-zinc-700'
+                      : 'bg-transparent text-zinc-500 border-zinc-800 hover:text-zinc-200'
+                  }`}
+                >
+                  #{tag}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="space-y-1.5 overflow-y-auto max-h-[420px] pr-1">
+            {filteredNotes.length === 0 ? (
+              <p className="text-xs text-zinc-500 text-center py-8">
+                No se encontraron notas.
+              </p>
+            ) : (
+              filteredNotes.map((note) => (
+                <button
+                  key={note.id}
+                  type="button"
+                  onClick={() => setSelectedId(note.id)}
+                  className={`w-full text-left rounded-xl p-3 border transition ${
+                    selectedId === note.id
+                      ? 'bg-zinc-800/80 border-zinc-700'
+                      : 'bg-zinc-950/80 border-zinc-800/60 hover:border-zinc-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-zinc-100 truncate">
+                      {note.title || 'Sin título'}
+                    </p>
+                    {note.pinned && (
+                      <Pin className="w-3.5 h-3.5 text-amber-300 flex-shrink-0" />
+                    )}
+                  </div>
+                  <p className="text-xs text-zinc-500 line-clamp-2 mt-1">
+                    {note.content}
+                  </p>
+                  {note.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      {note.tags.slice(0, 3).map((tag) => (
+                        <span
+                          key={tag}
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400"
+                        >
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* Right pane */}
+        <div className="lg:col-span-8 rounded-2xl bg-[#111113] border border-zinc-800/80 p-4 sm:p-5 flex flex-col">
+          {!activeNote ? (
+            <div className="flex-1 flex flex-col items-center justify-center text-zinc-500 py-16">
+              <p className="text-sm">Seleccioná o creá una nota.</p>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-800/80">
+                <span className="text-[11px] text-zinc-500">
+                  Editada: {formatLocalDateTime(activeNote.updatedAt)}
+                </span>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
+                      previewMode
+                        ? 'bg-zinc-800 text-zinc-100 border-zinc-700'
+                        : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-100'
+                    }`}
+                  >
+                    {previewMode ? (
+                      <>
+                        <FileEdit className="w-3.5 h-3.5" /> Editar
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="w-3.5 h-3.5" /> Vista previa
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void onUpdate(activeNote.id, {
+                        pinned: !activeNote.pinned,
+                      })
+                    }
+                    title={activeNote.pinned ? 'Desfijar' : 'Fijar'}
+                    className={`p-1.5 rounded-lg border transition ${
+                      activeNote.pinned
+                        ? 'bg-amber-500/10 text-amber-300 border-amber-500/25'
+                        : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-100'
+                    }`}
+                  >
+                    <Pin className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onQuickReminder({
+                        targetId: activeNote.id,
+                        targetType: 'NOTE',
+                        title: activeNote.title,
+                      })
+                    }
+                    title="Crear recordatorio"
+                    className="p-1.5 rounded-lg bg-zinc-950 text-zinc-400 border border-zinc-800 hover:text-zinc-100 transition"
+                  >
+                    <BellPlus className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteNote(activeNote.id)}
+                    title="Eliminar nota"
+                    className="p-1.5 rounded-lg bg-zinc-950 text-zinc-400 border border-zinc-800 hover:text-rose-400 hover:border-rose-500/30 transition"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-3.5 space-y-3 flex-1 flex flex-col">
+                <input
+                  type="text"
+                  value={titleDraft}
+                  onChange={(e) => setTitleDraft(e.target.value)}
+                  onBlur={handleSaveDraft}
+                  placeholder="Título de la nota..."
+                  className="w-full bg-transparent text-lg sm:text-xl font-semibold text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
+                />
+
+                <div className="flex items-center gap-2">
+                  <Tag className="w-3.5 h-3.5 text-zinc-500 flex-shrink-0" />
+                  <input
+                    type="text"
+                    value={tagsDraft}
+                    onChange={(e) => setTagsDraft(e.target.value)}
+                    onBlur={handleSaveDraft}
+                    placeholder="Etiquetas separadas por coma..."
+                    className="w-full bg-transparent text-xs text-zinc-300 placeholder:text-zinc-600 focus:outline-none"
+                  />
+                </div>
+
+                {previewMode ? (
+                  <div
+                    className="markdown-body flex-1 rounded-xl bg-zinc-950/80 border border-zinc-800/80 p-4 overflow-y-auto min-h-[280px]"
+                    dangerouslySetInnerHTML={{
+                      __html: renderMarkdown(contentDraft),
+                    }}
+                  />
+                ) : (
+                  <textarea
+                    value={contentDraft}
+                    onChange={(e) => setContentDraft(e.target.value)}
+                    onBlur={handleSaveDraft}
+                    placeholder="Escribí en Markdown..."
+                    className="flex-1 w-full min-h-[280px] rounded-xl bg-zinc-950/80 border border-zinc-800/80 p-4 text-sm text-zinc-200 font-mono leading-relaxed placeholder:text-zinc-600 focus:outline-none focus:border-zinc-600 resize-none"
+                  />
+                )}
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleSaveDraft}
+                    className="rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-100 px-3.5 py-2 transition"
+                  >
+                    Guardar cambios
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

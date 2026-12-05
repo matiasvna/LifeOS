@@ -1,0 +1,367 @@
+import { useState } from 'react';
+import {
+  Bell,
+  Calendar as CalendarIcon,
+  CheckSquare,
+  Cloud,
+  FileText,
+  LayoutDashboard,
+  Lock,
+  LogOut,
+  Shield,
+  WifiOff,
+} from 'lucide-react';
+import { AccessModal } from './components/AccessModal';
+import { CalendarView } from './components/CalendarView';
+import { LifeOSLogo } from './components/LifeOSLogo';
+import { LoginScreen } from './components/LoginScreen';
+import { NotesView } from './components/NotesView';
+import { OverviewView } from './components/OverviewView';
+import {
+  RemindersView,
+  type ReminderPreset,
+} from './components/RemindersView';
+import { TasksView } from './components/TasksView';
+import { useAuth } from './hooks/useAuth';
+import { useLifeOSData } from './hooks/useLifeOSData';
+import type { NavSection, Task } from './types';
+
+const NAV_ITEMS: Array<{
+  id: NavSection;
+  label: string;
+  icon: typeof LayoutDashboard;
+}> = [
+  { id: 'overview', label: 'Inicio', icon: LayoutDashboard },
+  { id: 'tasks', label: 'Tareas', icon: CheckSquare },
+  { id: 'calendar', label: 'Calendario', icon: CalendarIcon },
+  { id: 'notes', label: 'Notas', icon: FileText },
+  { id: 'reminders', label: 'Avisos', icon: Bell },
+];
+
+export default function App() {
+  const authState = useAuth();
+  const isAuthenticated = Boolean(authState.user || authState.demoMode);
+  const canLoadData =
+    authState.demoMode ||
+    (Boolean(authState.user) && authState.accessStatus === 'allowed');
+
+  const data = useLifeOSData(authState.user, canLoadData, authState.demoMode);
+
+  const [section, setSection] = useState<NavSection>('overview');
+  const [reminderPreset, setReminderPreset] = useState<ReminderPreset | null>(
+    null
+  );
+  const [accessModalOpen, setAccessModalOpen] = useState(false);
+
+  if (
+    authState.loading ||
+    (authState.user && !authState.demoMode && authState.accessStatus === 'checking')
+  ) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex flex-col items-center justify-center gap-4">
+        <LifeOSLogo size="lg" showWordmark />
+        <p className="text-xs text-zinc-500 animate-pulse">
+          Verificando acceso...
+        </p>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <LoginScreen authState={authState} />;
+  }
+
+  if (!authState.demoMode && authState.accessStatus === 'denied') {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">
+        <div className="w-full max-w-[390px] rounded-2xl bg-[#111113] border border-zinc-800/90 p-7 text-center shadow-2xl">
+          <div className="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto mb-4">
+            <Lock className="w-5 h-5 text-zinc-400" />
+          </div>
+          <h1 className="text-lg font-semibold text-zinc-100">
+            Acceso por invitación
+          </h1>
+          <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
+            La cuenta{' '}
+            <span className="text-zinc-200 font-medium">
+              {authState.user?.email}
+            </span>{' '}
+            no está autorizada para ingresar a esta instancia privada de LifeOS.
+          </p>
+          <p className="text-[11px] text-zinc-500 mt-2">
+            Pedile al administrador que habilite tu correo desde el panel de
+            accesos.
+          </p>
+          <button
+            type="button"
+            onClick={() => void authState.signOut()}
+            className="mt-6 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-sm py-2.5 px-4 transition"
+          >
+            <LogOut className="w-4 h-4" />
+            Cerrar sesión
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const pendingRemindersCount = data.reminders.filter(
+    (r) => r.status === 'PENDING'
+  ).length;
+
+  const openQuickReminder = (preset: ReminderPreset) => {
+    setReminderPreset(preset);
+    setSection('reminders');
+  };
+
+  const handleToggleTaskDone = (task: Task) => {
+    void data.updateTask(task.id, {
+      status: task.status === 'DONE' ? 'TODO' : 'DONE',
+    });
+  };
+
+  const userLabel = authState.demoMode
+    ? 'Modo Demo'
+    : authState.user?.displayName || authState.user?.email || 'Cuenta Personal';
+
+  return (
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col lg:flex-row">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-[#111113] border-r border-zinc-800/80 p-4 justify-between">
+        <div className="space-y-6">
+          <div className="px-1.5 pt-1">
+            <LifeOSLogo size="sm" showWordmark />
+          </div>
+
+          <nav className="space-y-1" aria-label="Navegación principal">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSection(item.id)}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium transition ${
+                    active
+                      ? 'bg-zinc-800/90 text-zinc-100'
+                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/40'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon
+                      className={`w-4 h-4 ${active ? 'text-zinc-100' : 'text-zinc-500'}`}
+                    />
+                    {item.label}
+                  </span>
+                  {item.id === 'reminders' && pendingRemindersCount > 0 && (
+                    <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-zinc-700/80 text-zinc-200">
+                      {pendingRemindersCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="space-y-2.5 pt-4 border-t border-zinc-800/80">
+          <div className="flex items-center gap-2 text-[11px] px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800/80">
+            {authState.demoMode ? (
+              <>
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0" />
+                <span className="text-zinc-400 truncate">Modo Demo local</span>
+              </>
+            ) : data.syncError ? (
+              <>
+                <WifiOff className="w-3.5 h-3.5 text-rose-400 flex-shrink-0" />
+                <span className="text-rose-300 truncate">Error de sync</span>
+              </>
+            ) : (
+              <>
+                <Cloud className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+                <span className="text-zinc-400 truncate">Sincronizado</span>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 px-1.5">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-zinc-200 truncate">
+                {userLabel}
+              </p>
+              {authState.user?.email && (
+                <p className="text-[10px] text-zinc-500 truncate">
+                  {authState.user.email}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-0.5 flex-shrink-0">
+              {authState.isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setAccessModalOpen(true)}
+                  title="Administrar accesos"
+                  className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 transition"
+                >
+                  <Shield className="w-4 h-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void authState.signOut()}
+                title="Cerrar sesión"
+                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 transition"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile Top Header */}
+      <header className="lg:hidden sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80 px-4 pt-safe pb-3 flex items-center justify-between">
+        <LifeOSLogo size="sm" showWordmark />
+        <div className="flex items-center gap-1.5">
+          {authState.demoMode && (
+            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 border border-zinc-700">
+              DEMO
+            </span>
+          )}
+          {authState.isAdmin && (
+            <button
+              type="button"
+              onClick={() => setAccessModalOpen(true)}
+              title="Administrar accesos"
+              className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 bg-zinc-900 border border-zinc-800"
+            >
+              <Shield className="w-4 h-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void authState.signOut()}
+            title="Salir"
+            className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 bg-zinc-900 border border-zinc-800"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 lg:pl-60 pb-24 lg:pb-10">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
+          {data.syncError && (
+            <div className="mb-5 rounded-xl bg-rose-500/10 border border-rose-500/25 p-3.5 text-xs text-rose-300">
+              {data.syncError}
+            </div>
+          )}
+
+          {section === 'overview' && (
+            <OverviewView
+              folders={data.folders}
+              tasks={data.tasks}
+              notes={data.notes}
+              reminders={data.reminders}
+              onNavigate={setSection}
+              onToggleTaskDone={handleToggleTaskDone}
+            />
+          )}
+
+          {section === 'tasks' && (
+            <TasksView
+              folders={data.folders}
+              tasks={data.tasks}
+              onCreateFolder={data.createFolder}
+              onDeleteFolder={data.deleteFolder}
+              onCreate={data.createTask}
+              onUpdate={data.updateTask}
+              onDelete={data.deleteTask}
+              onQuickReminder={(preset) => openQuickReminder(preset)}
+            />
+          )}
+
+          {section === 'calendar' && (
+            <CalendarView
+              tasks={data.tasks}
+              reminders={data.reminders}
+              onQuickReminderForDay={(day) => {
+                const trigger = new Date(day);
+                trigger.setHours(9, 0, 0, 0);
+                openQuickReminder({
+                  targetType: 'STANDALONE',
+                  title: '',
+                  triggerAt: trigger,
+                });
+              }}
+            />
+          )}
+
+          {section === 'notes' && (
+            <NotesView
+              notes={data.notes}
+              onCreate={data.createNote}
+              onUpdate={data.updateNote}
+              onDelete={data.deleteNote}
+              onQuickReminder={(preset) => openQuickReminder(preset)}
+            />
+          )}
+
+          {section === 'reminders' && (
+            <RemindersView
+              reminders={data.reminders}
+              userEmail={authState.user?.email ?? null}
+              preset={reminderPreset}
+              onClearPreset={() => setReminderPreset(null)}
+              onCreate={data.createReminder}
+              onUpdate={data.updateReminder}
+              onDelete={data.deleteReminder}
+            />
+          )}
+        </div>
+      </main>
+
+      {/* Mobile Native-Style Bottom Navigation Bar */}
+      <nav
+        aria-label="Navegación móvil"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#111113]/95 backdrop-blur-md border-t border-zinc-800/80 px-2 pt-2 pb-safe"
+      >
+        <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSection(item.id)}
+                className={`relative flex flex-col items-center justify-center py-1.5 rounded-lg transition ${
+                  active ? 'text-zinc-100' : 'text-zinc-500 hover:text-zinc-300'
+                }`}
+              >
+                <Icon className="w-5 h-5" />
+                <span className="text-[10px] font-medium mt-1">
+                  {item.label}
+                </span>
+                {item.id === 'reminders' && pendingRemindersCount > 0 && (
+                  <span className="absolute top-1 right-3 w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Discreet Admin Access Modal */}
+      {authState.isAdmin && authState.user?.email && (
+        <AccessModal
+          open={accessModalOpen}
+          adminEmail={authState.user.email}
+          onClose={() => setAccessModalOpen(false)}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,18 @@
+{
+  "name": "b1glife-lifeos",
+  "private": true,
+  "version": "1.0.0",
+  "description": "LifeOS (B1GLIFE) - Plataforma de Organización Personal (PWA + Cloudflare Worker)",
+  "workspaces": [
+    "apps/web",
+    "apps/reminder-worker"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace=apps/web run dev",
+    "build:web": "npm --workspace=apps/web run build",
+    "dev:worker": "npm --workspace=apps/reminder-worker run dev",
+    "deploy:worker": "npm --workspace=apps/reminder-worker run deploy",
+    "typecheck": "npm --workspace=apps/web run typecheck && npm --workspace=apps/reminder-worker run typecheck",
+    "build": "npm run build:web"
+  }
+}

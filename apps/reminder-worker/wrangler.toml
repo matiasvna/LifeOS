@@ -1,0 +1,23 @@
+name = "lifeos-reminder-worker"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+# Habilitar endpoint HTTP manual solo en desarrollo local ("true" | "false")
+ENABLE_DEV_TRIGGER = "false"
+
+# Configurar los siguientes secretos con `wrangler secret put <NOMBRE>` en producción
+# o mediante `.dev.vars` en desarrollo local:
+# - FIREBASE_PROJECT_ID
+# - FIREBASE_CLIENT_EMAIL
+# - FIREBASE_PRIVATE_KEY
+# - RESEND_API_KEY
+# - RESEND_FROM_EMAIL
+# - USER_EMAIL (fallback opcional)
+# - APP_URL (URL pública de la PWA para el botón del correo)
+# - TELEGRAM_BOT_TOKEN (opcional)
+# - TELEGRAM_CHAT_ID (opcional)
+# - DEV_TRIGGER_SECRET (opcional, para proteger el endpoint manual)

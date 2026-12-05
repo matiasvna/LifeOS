@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+
+    function normalizedEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isAllowedUser() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/allowedUsers/$(normalizedEmail()));
+    }
+
+    function isAdmin() {
+      return isAllowedUser()
+        && get(/databases/$(database)/documents/allowedUsers/$(normalizedEmail())).data.role == "admin";
+    }
+
+    // Dynamic email allowlist managed by the primary admin account.
+    // Users can only check their own document; only admin can list/add/revoke.
+    match /allowedUsers/{email} {
+      allow get: if isSignedIn() && (normalizedEmail() == email || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.role == "user"
+        && request.resource.data.email == email;
+      allow delete: if isAdmin() && resource.data.role != "admin";
+    }
+
+    // Per-user isolated workspace: /users/{uid}/tasks, /folders, /notes
+    match /users/{userId}/{document=**} {
+      allow read, write: if isAllowedUser() && request.auth.uid == userId;
+    }
+
+    // Root reminders collection (enables single Cron query by Cloudflare Worker).
+    // Strictly isolated by userId and locked to the user's own verified email.
+    match /reminders/{reminderId} {
+      allow read: if isAllowedUser() && resource.data.userId == request.auth.uid;
+      allow create: if isAllowedUser()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.recipientEmail.lower() == normalizedEmail();
+      allow update: if isAllowedUser()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.recipientEmail.lower() == normalizedEmail();
+      allow delete: if isAllowedUser() && resource.data.userId == request.auth.uid;
+    }
+  }
+}

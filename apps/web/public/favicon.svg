@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#060A14"/>
+    </linearGradient>
+    <radialGradient id="ambient" cx="0.72" cy="0.28" r="0.68">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#6366F1" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#060A14" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent-grad" x1="14" y1="14" x2="50" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="52%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+    <linearGradient id="ring-grad" x1="12" y1="50" x2="52" y2="14" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.9"/>
+      <stop offset="50%" stop-color="#22D3EE" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0.95"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle container -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg-grad)"/>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#ambient)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="white" stroke-opacity="0.12" stroke-width="1.5"/>
+
+  <!-- Subtle orbital ring -->
+  <circle cx="32" cy="32" r="19" stroke="url(#ring-grad)" stroke-width="2.2" stroke-dasharray="92 28" stroke-linecap="round" transform="rotate(-35 32 32)"/>
+
+  <!-- Geometric L ribbon -->
+  <path d="M23 19.5C23 18.1193 24.1193 17 25.5 17H26.5C27.8807 17 29 18.1193 29 19.5V37.5H42.5C43.8807 37.5 45 38.6193 45 40V41C45 42.3807 43.8807 43.5 42.5 43.5H26.5C24.567 43.5 23 41.933 23 40V19.5Z" fill="url(#accent-grad)"/>
+
+  <!-- 4-point North Star reminder spark -->
+  <path d="M43 14.5L44.45 18.55L48.5 20L44.45 21.45L43 25.5L41.55 21.45L37.5 20L41.55 18.55L43 14.5Z" fill="#A7F3D0"/>
+  <circle cx="43" cy="20" r="1.4" fill="#FFFFFF"/>
+</svg>
