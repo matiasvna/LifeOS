@@ -1,6 +1,6 @@
 # LifeOS · B1GLIFE
 
-Plataforma **multi-tenant por invitación** de productividad y organización (**Tareas con carpetas, Calendario, Notas Markdown y Recordatorios**) diseñada para funcionar en simultáneo en **PC (navegador)** y **iPhone (PWA instalable)** con sincronización en tiempo real y motor de recordatorios en segundo plano a **costo $0**.
+Plataforma **multi-tenant por invitación** de productividad y organización (**Tareas con carpetas, Calendario, Notas Markdown y Recordatorios**) diseñada para funcionar en simultáneo en **PC (navegador)** y **iPhone (PWA instalable)** con sincronización en tiempo real y motor de recordatorios en segundo plano.
 
 ## Arquitectura
 
