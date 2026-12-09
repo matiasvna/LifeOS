@@ -37,11 +37,11 @@ const HIDDEN_FOLDERS_KEY = 'lifeos_overview_hidden_folders_v1';
 
 const FOLDER_DOT: Record<FolderColor, string> = {
   zinc: 'bg-zinc-400',
-  emerald: 'bg-emerald-400',
-  sky: 'bg-sky-400',
-  amber: 'bg-amber-400',
-  rose: 'bg-rose-400',
-  violet: 'bg-violet-400',
+  emerald: 'bg-emerald-500 dark:bg-emerald-400',
+  sky: 'bg-sky-500 dark:bg-sky-400',
+  amber: 'bg-amber-500 dark:bg-amber-400',
+  rose: 'bg-rose-500 dark:bg-rose-400',
+  violet: 'bg-violet-500 dark:bg-violet-400',
 };
 
 function loadHiddenFolders(): string[] {
@@ -133,7 +133,7 @@ export function OverviewView({
           <p className="text-xs font-medium capitalize text-zinc-500">
             {formattedToday}
           </p>
-          <h1 className="text-2xl sm:text-3xl font-semibold text-zinc-100 tracking-tight mt-0.5">
+          <h1 className="text-2xl sm:text-3xl font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight mt-0.5">
             {greeting}
           </h1>
         </div>
@@ -142,7 +142,7 @@ export function OverviewView({
             <button
               type="button"
               onClick={() => onNavigate('tasks')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
             >
               <Plus className="w-4 h-4" />
               Nueva tarea
@@ -150,9 +150,9 @@ export function OverviewView({
             <button
               type="button"
               onClick={() => onNavigate('reminders')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#111113] hover:bg-zinc-800 border border-zinc-800 text-zinc-200 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-[#111113] hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 font-medium text-xs sm:text-sm px-3.5 py-2 transition shadow-sm dark:shadow-none"
             >
-              <Bell className="w-4 h-4 text-zinc-400" />
+              <Bell className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
               Recordatorio
             </button>
           </div>
@@ -164,13 +164,13 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('tasks')}
-          className="text-left rounded-xl bg-[#111113] border border-zinc-800/80 hover:border-zinc-700 p-4 transition"
+          className="text-left rounded-xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 p-4 transition shadow-sm dark:shadow-none"
         >
           <div className="flex items-center justify-between text-zinc-500 mb-2">
             <span className="text-xs font-medium">Tareas activas</span>
-            <CheckCircle2 className="w-4 h-4 text-zinc-500" />
+            <CheckCircle2 className="w-4 h-4 text-zinc-400 dark:text-zinc-500" />
           </div>
-          <p className="text-2xl font-semibold text-zinc-100">
+          <p className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100">
             {visibleActiveTasks.length}
           </p>
           <p className="text-[11px] text-zinc-500 mt-1">
@@ -183,13 +183,13 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('reminders')}
-          className="text-left rounded-xl bg-[#111113] border border-zinc-800/80 hover:border-zinc-700 p-4 transition"
+          className="text-left rounded-xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 p-4 transition shadow-sm dark:shadow-none"
         >
           <div className="flex items-center justify-between text-zinc-500 mb-2">
             <span className="text-xs font-medium">Recordatorios</span>
-            <Bell className="w-4 h-4 text-zinc-500" />
+            <Bell className="w-4 h-4 text-zinc-400 dark:text-zinc-500" />
           </div>
-          <p className="text-2xl font-semibold text-zinc-100">
+          <p className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100">
             {pendingReminders.length}
           </p>
           <p className="text-[11px] text-zinc-500 mt-1">Pendientes</p>
@@ -198,13 +198,15 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('notes')}
-          className="text-left rounded-xl bg-[#111113] border border-zinc-800/80 hover:border-zinc-700 p-4 transition"
+          className="text-left rounded-xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 p-4 transition shadow-sm dark:shadow-none"
         >
           <div className="flex items-center justify-between text-zinc-500 mb-2">
             <span className="text-xs font-medium">Notas</span>
-            <FileText className="w-4 h-4 text-zinc-500" />
+            <FileText className="w-4 h-4 text-zinc-400 dark:text-zinc-500" />
           </div>
-          <p className="text-2xl font-semibold text-zinc-100">{notes.length}</p>
+          <p className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100">
+            {notes.length}
+          </p>
           <p className="text-[11px] text-zinc-500 mt-1">
             {pinnedNotes.length} fijadas
           </p>
@@ -213,13 +215,13 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('calendar')}
-          className="text-left rounded-xl bg-[#111113] border border-zinc-800/80 hover:border-zinc-700 p-4 transition"
+          className="text-left rounded-xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 p-4 transition shadow-sm dark:shadow-none"
         >
           <div className="flex items-center justify-between text-zinc-500 mb-2">
             <span className="text-xs font-medium">Agenda hoy</span>
-            <CalendarIcon className="w-4 h-4 text-zinc-500" />
+            <CalendarIcon className="w-4 h-4 text-zinc-400 dark:text-zinc-500" />
           </div>
-          <p className="text-2xl font-semibold text-zinc-100">
+          <p className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100">
             {todayTasks.length +
               pendingReminders.filter((r) => isSameLocalDay(r.triggerAt, today))
                 .length}
@@ -230,23 +232,22 @@ export function OverviewView({
 
       {/* Main grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
-        <div className="lg:col-span-2 rounded-2xl bg-[#111113] border border-zinc-800/80 p-5">
+        <div className="lg:col-span-2 rounded-2xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/80 p-5 shadow-sm dark:shadow-none">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-zinc-100">
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
               Tareas pendientes
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('tasks')}
-              className="text-xs text-zinc-400 hover:text-zinc-100 transition"
+              className="text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition"
             >
               Ver todas →
             </button>
           </div>
 
-          {/* Folder visibility toggles (click a folder to hide/show it on Home) */}
           {folders.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 mb-4 pb-3 border-b border-zinc-800/70">
+            <div className="flex flex-wrap items-center gap-1.5 mb-4 pb-3 border-b border-zinc-200 dark:border-zinc-800/70">
               {folders.map((folder) => {
                 const isHidden = hiddenSet.has(folder.id);
                 return (
@@ -261,12 +262,12 @@ export function OverviewView({
                     }
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${
                       isHidden
-                        ? 'bg-zinc-950/60 border-zinc-800/60 text-zinc-600 line-through'
-                        : 'bg-zinc-900 border-zinc-800 text-zinc-200 hover:border-zinc-700'
+                        ? 'bg-zinc-50 dark:bg-zinc-950/60 border-zinc-200 dark:border-zinc-800/60 text-zinc-400 dark:text-zinc-600 line-through'
+                        : 'bg-zinc-100/80 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700'
                     }`}
                   >
                     {isHidden ? (
-                      <EyeOff className="w-3 h-3 text-zinc-600" />
+                      <EyeOff className="w-3 h-3 text-zinc-400 dark:text-zinc-600" />
                     ) : (
                       <span
                         className={`w-1.5 h-1.5 rounded-full ${FOLDER_DOT[folder.color]}`}
@@ -281,7 +282,7 @@ export function OverviewView({
                 <button
                   type="button"
                   onClick={showAllFolders}
-                  className="text-[11px] text-zinc-400 hover:text-zinc-100 px-2 py-1 transition"
+                  className="text-[11px] text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 px-2 py-1 transition"
                 >
                   Mostrar todas
                 </button>
@@ -305,22 +306,22 @@ export function OverviewView({
                 return (
                   <div
                     key={task.id}
-                    className="flex items-center gap-3 rounded-xl bg-zinc-950/90 border border-zinc-800/70 px-3.5 py-3 hover:border-zinc-700 transition"
+                    className="flex items-center gap-3 rounded-xl bg-zinc-50/80 dark:bg-zinc-950/90 border border-zinc-200/80 dark:border-zinc-800/70 px-3.5 py-3 hover:border-zinc-300 dark:hover:border-zinc-700 transition"
                   >
                     <button
                       type="button"
                       disabled={readOnly}
                       onClick={() => !readOnly && onToggleTaskDone(task)}
                       aria-label="Completar tarea"
-                      className="w-4 h-4 rounded-full border border-zinc-600 hover:border-emerald-400 flex-shrink-0 transition disabled:opacity-50 disabled:cursor-default disabled:hover:border-zinc-600"
+                      className="w-4 h-4 rounded-full border border-zinc-400 dark:border-zinc-600 hover:border-emerald-500 dark:hover:border-emerald-400 flex-shrink-0 transition disabled:opacity-50 disabled:cursor-default disabled:hover:border-zinc-400 dark:disabled:hover:border-zinc-600"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-medium text-zinc-100 truncate">
+                        <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
                           {task.title}
                         </p>
                         {folder && (
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-300 flex-shrink-0">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 flex-shrink-0">
                             <span
                               className={`w-1.5 h-1.5 rounded-full ${FOLDER_DOT[folder.color]}`}
                             />
@@ -332,10 +333,10 @@ export function OverviewView({
                         <span
                           className={
                             task.priority === 'HIGH'
-                              ? 'text-rose-400'
+                              ? 'text-rose-600 dark:text-rose-400'
                               : task.priority === 'MEDIUM'
-                                ? 'text-amber-300'
-                                : 'text-zinc-400'
+                                ? 'text-amber-600 dark:text-amber-300'
+                                : 'text-zinc-500 dark:text-zinc-400'
                           }
                         >
                           {task.priority}
@@ -358,15 +359,15 @@ export function OverviewView({
         </div>
 
         <div className="space-y-4">
-          <div className="rounded-2xl bg-[#111113] border border-zinc-800/80 p-5">
+          <div className="rounded-2xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/80 p-5 shadow-sm dark:shadow-none">
             <div className="flex items-center justify-between mb-3.5">
-              <h2 className="text-sm font-semibold text-zinc-100">
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                 Próximos avisos
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate('reminders')}
-                className="text-xs text-zinc-400 hover:text-zinc-100 transition"
+                className="text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition"
               >
                 Ver todos →
               </button>
@@ -381,19 +382,19 @@ export function OverviewView({
                 {pendingReminders.slice(0, 4).map((rem) => (
                   <div
                     key={rem.id}
-                    className="rounded-xl bg-zinc-950/90 border border-zinc-800/70 p-3"
+                    className="rounded-xl bg-zinc-50/80 dark:bg-zinc-950/90 border border-zinc-200/80 dark:border-zinc-800/70 p-3"
                   >
-                    <p className="text-xs font-medium text-zinc-100 truncate">
+                    <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">
                       {rem.title}
                     </p>
                     <div className="flex items-center justify-between mt-1.5 text-[11px] text-zinc-500">
-                      <span className="inline-flex items-center gap-1 text-zinc-300">
-                        <Clock className="w-3 h-3 text-zinc-500" />
+                      <span className="inline-flex items-center gap-1 text-zinc-700 dark:text-zinc-300">
+                        <Clock className="w-3 h-3 text-zinc-400 dark:text-zinc-500" />
                         {isSameLocalDay(rem.triggerAt, today)
                           ? `Hoy ${formatLocalTime(rem.triggerAt)}`
                           : formatLocalDateTime(rem.triggerAt)}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded bg-zinc-800/90 text-zinc-400 text-[10px]">
+                      <span className="px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800/90 text-zinc-600 dark:text-zinc-400 text-[10px]">
                         {rem.channel}
                       </span>
                     </div>
@@ -404,16 +405,16 @@ export function OverviewView({
           </div>
 
           {pinnedNotes.length > 0 && (
-            <div className="rounded-2xl bg-[#111113] border border-zinc-800/80 p-5">
+            <div className="rounded-2xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/80 p-5 shadow-sm dark:shadow-none">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="text-sm font-semibold text-zinc-100 inline-flex items-center gap-1.5">
+                <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 inline-flex items-center gap-1.5">
                   <Pin className="w-3.5 h-3.5 text-zinc-400" />
                   Notas fijadas
                 </h2>
                 <button
                   type="button"
                   onClick={() => onNavigate('notes')}
-                  className="text-xs text-zinc-400 hover:text-zinc-100 transition"
+                  className="text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition"
                 >
                   Abrir →
                 </button>
@@ -424,9 +425,9 @@ export function OverviewView({
                     key={note.id}
                     type="button"
                     onClick={() => onNavigate('notes')}
-                    className="w-full text-left rounded-xl bg-zinc-950/90 border border-zinc-800/70 hover:border-zinc-700 p-3 transition"
+                    className="w-full text-left rounded-xl bg-zinc-50/80 dark:bg-zinc-950/90 border border-zinc-200/80 dark:border-zinc-800/70 hover:border-zinc-300 dark:hover:border-zinc-700 p-3 transition"
                   >
-                    <p className="text-xs font-medium text-zinc-100 truncate">
+                    <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">
                       {note.title || 'Sin título'}
                     </p>
                     <p className="text-[11px] text-zinc-500 line-clamp-2 mt-1">

@@ -152,7 +152,7 @@ export function LifeOSLogo({
         <div className="flex flex-col leading-none">
           <div className="flex items-center gap-1.5">
             <span
-              className={`font-bold tracking-tight text-white ${
+              className={`font-bold tracking-tight text-zinc-900 dark:text-white ${
                 size === 'xl'
                   ? 'text-2xl'
                   : size === 'lg'
@@ -163,16 +163,16 @@ export function LifeOSLogo({
               }`}
             >
               Life
-              <span className="bg-gradient-to-r from-emerald-300 via-cyan-300 to-indigo-400 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-emerald-500 via-cyan-500 to-indigo-500 dark:from-emerald-300 dark:via-cyan-300 dark:to-indigo-400 bg-clip-text text-transparent">
                 OS
               </span>
             </span>
-            <span className="text-[10px] font-semibold tracking-widest uppercase px-1.5 py-0.5 rounded-md bg-white/[0.06] text-cyan-300/90 border border-white/[0.08]">
+            <span className="text-[10px] font-semibold tracking-widest uppercase px-1.5 py-0.5 rounded-md bg-zinc-900/[0.06] dark:bg-white/[0.06] text-cyan-700 dark:text-cyan-300/90 border border-zinc-900/[0.08] dark:border-white/[0.08]">
               B1G
             </span>
           </div>
           {showTagline && (
-            <span className="text-[11px] text-slate-400 mt-1 tracking-wide">
+            <span className="text-[11px] text-zinc-500 dark:text-slate-400 mt-1 tracking-wide">
               Personal Operating System
             </span>
           )}

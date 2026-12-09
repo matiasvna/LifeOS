@@ -48,9 +48,11 @@ interface RemindersViewProps {
 }
 
 const STATUS_BADGE: Record<ReminderStatus, string> = {
-  PENDING: 'bg-zinc-800 text-zinc-200 border-zinc-700',
-  SENT: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
-  FAILED: 'bg-rose-500/10 text-rose-300 border-rose-500/20',
+  PENDING:
+    'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 border-zinc-300 dark:border-zinc-700',
+  SENT: 'bg-emerald-500/15 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25 dark:border-emerald-500/20',
+  FAILED:
+    'bg-rose-500/15 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25 dark:border-rose-500/20',
 };
 
 const RECURRENCE_OPTIONS: Array<{ key: ReminderRecurrence; label: string }> = [
@@ -69,7 +71,9 @@ const CHANNEL_OPTIONS: Array<{
   { key: 'BOTH', label: 'Ambos' },
 ];
 
-function getQuickTrigger(kind: 'in15m' | 'in1h' | 'today19' | 'tomorrow9'): string {
+function getQuickTrigger(
+  kind: 'in15m' | 'in1h' | 'today19' | 'tomorrow9'
+): string {
   const d = new Date();
   if (kind === 'in15m') {
     d.setMinutes(d.getMinutes() + 15);
@@ -190,7 +194,7 @@ export function RemindersView({
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold text-zinc-100 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">
             Recordatorios
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
@@ -199,7 +203,7 @@ export function RemindersView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg bg-[#111113] border border-zinc-800/90 p-0.5 text-xs">
+          <div className="inline-flex rounded-lg bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/90 p-0.5 text-xs shadow-sm dark:shadow-none">
             {(
               [
                 ['PENDING', 'Pendientes'],
@@ -214,8 +218,8 @@ export function RemindersView({
                 onClick={() => setFilter(key)}
                 className={`px-2.5 py-1 rounded-md font-medium transition ${
                   filter === key
-                    ? 'bg-zinc-800 text-zinc-100'
-                    : 'text-zinc-500 hover:text-zinc-200'
+                    ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
                 }`}
               >
                 {label}
@@ -227,7 +231,7 @@ export function RemindersView({
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
             >
               <Plus className="w-4 h-4" />
               Nuevo aviso
@@ -237,9 +241,9 @@ export function RemindersView({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl bg-[#111113] border border-zinc-800/80 py-14 text-center">
-          <Bell className="w-7 h-7 text-zinc-600 mx-auto mb-2.5" />
-          <p className="text-sm text-zinc-400">
+        <div className="rounded-2xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/80 py-14 text-center shadow-sm dark:shadow-none">
+          <Bell className="w-7 h-7 text-zinc-400 dark:text-zinc-600 mx-auto mb-2.5" />
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
             No hay recordatorios en esta vista.
           </p>
         </div>
@@ -248,7 +252,7 @@ export function RemindersView({
           {filtered.map((rem) => (
             <div
               key={rem.id}
-              className="rounded-xl bg-[#111113] border border-zinc-800/80 hover:border-zinc-700 p-4 transition flex flex-col justify-between gap-3"
+              className="rounded-xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 p-4 transition flex flex-col justify-between gap-3 shadow-sm dark:shadow-none"
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
@@ -270,7 +274,7 @@ export function RemindersView({
                       </span>
 
                       {rem.recurrence !== 'NONE' && (
-                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-zinc-800/80 text-zinc-300">
+                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800/80 text-zinc-600 dark:text-zinc-300">
                           <Repeat className="w-2.5 h-2.5" />
                           {
                             RECURRENCE_OPTIONS.find(
@@ -281,11 +285,11 @@ export function RemindersView({
                       )}
                     </div>
 
-                    <h3 className="text-sm font-medium text-zinc-100 mt-2">
+                    <h3 className="text-sm font-medium text-zinc-900 dark:text-zinc-100 mt-2">
                       {rem.title}
                     </h3>
                     {rem.message && (
-                      <p className="text-xs text-zinc-400 mt-1 whitespace-pre-line">
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 whitespace-pre-line">
                         {rem.message}
                       </p>
                     )}
@@ -297,7 +301,7 @@ export function RemindersView({
                         type="button"
                         onClick={() => openEditModal(rem)}
                         title="Editar"
-                        className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800"
+                        className="p-1.5 rounded-lg text-zinc-400 dark:text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
@@ -305,7 +309,7 @@ export function RemindersView({
                         type="button"
                         onClick={() => void onDelete(rem.id)}
                         title="Eliminar"
-                        className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10"
+                        className="p-1.5 rounded-lg text-zinc-400 dark:text-zinc-500 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-500/10"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -314,16 +318,16 @@ export function RemindersView({
                 </div>
               </div>
 
-              <div className="pt-2.5 border-t border-zinc-800/80 flex items-center justify-between text-[11px] text-zinc-400">
+              <div className="pt-2.5 border-t border-zinc-200 dark:border-zinc-800/80 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
                 <span
                   title={`UTC: ${rem.triggerAt.toISOString()}`}
-                  className="inline-flex items-center gap-1.5 text-zinc-200 font-medium"
+                  className="inline-flex items-center gap-1.5 text-zinc-800 dark:text-zinc-200 font-medium"
                 >
-                  <Clock className="w-3.5 h-3.5 text-zinc-500" />
+                  <Clock className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500" />
                   {formatLocalDateTime(rem.triggerAt)}
                 </span>
 
-                <span className="inline-flex items-center gap-1.5 text-zinc-400">
+                <span className="inline-flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400">
                   {(rem.channel === 'EMAIL' || rem.channel === 'BOTH') && (
                     <Mail className="w-3.5 h-3.5" />
                   )}
@@ -343,20 +347,20 @@ export function RemindersView({
       {/* Linear-style Composer Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/50 dark:bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <div className="w-full sm:max-w-[540px] rounded-t-2xl sm:rounded-2xl bg-[#141417] border border-zinc-800 shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-800/80">
-              <span className="text-xs font-medium text-zinc-400">
+          <div className="w-full sm:max-w-[540px] rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#141417] border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800/80">
+              <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                 {editing ? 'Editar recordatorio' : 'Nuevo recordatorio'}
               </span>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1 rounded-md text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 transition"
+                className="p-1 rounded-md text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -371,19 +375,18 @@ export function RemindersView({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="¿Qué te tengo que recordar?"
-                  className="w-full bg-transparent text-lg font-medium text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
+                  className="w-full bg-transparent text-lg font-medium text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none"
                 />
                 <textarea
                   rows={2}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Detalle opcional para el aviso..."
-                  className="w-full bg-transparent text-sm text-zinc-300 placeholder:text-zinc-600 focus:outline-none resize-none leading-relaxed"
+                  className="w-full bg-transparent text-sm text-zinc-700 dark:text-zinc-300 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none resize-none leading-relaxed"
                 />
               </div>
 
-              <div className="px-5 py-4 bg-zinc-950/50 border-t border-zinc-800/80 space-y-4">
-                {/* Date + quick presets */}
+              <div className="px-5 py-4 bg-zinc-50 dark:bg-zinc-950/50 border-t border-zinc-200 dark:border-zinc-800/80 space-y-4">
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-medium text-zinc-500">
@@ -402,7 +405,7 @@ export function RemindersView({
                           key={key}
                           type="button"
                           onClick={() => setTriggerStr(getQuickTrigger(key))}
-                          className="text-[11px] px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:border-zinc-700 transition"
+                          className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 transition"
                         >
                           {label}
                         </button>
@@ -414,16 +417,15 @@ export function RemindersView({
                     required
                     value={triggerStr}
                     onChange={(e) => setTriggerStr(e.target.value)}
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800/90 px-3 py-2 text-xs sm:text-sm text-zinc-200 focus:outline-none focus:border-zinc-500 transition"
+                    className="w-full rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800/90 px-3 py-2 text-xs sm:text-sm text-zinc-900 dark:text-zinc-200 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 transition"
                   />
                 </div>
 
-                {/* Channel segmented pills */}
                 <div>
                   <span className="block text-[11px] font-medium text-zinc-500 mb-2">
                     Canal de envío
                   </span>
-                  <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-zinc-950 border border-zinc-800/90">
+                  <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800/90">
                     {CHANNEL_OPTIONS.map((opt) => {
                       const active = channel === opt.key;
                       return (
@@ -433,8 +435,8 @@ export function RemindersView({
                           onClick={() => setChannel(opt.key)}
                           className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-medium transition ${
                             active
-                              ? 'bg-zinc-800 text-zinc-100 shadow-sm'
-                              : 'text-zinc-500 hover:text-zinc-300'
+                              ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 shadow-sm'
+                              : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
                           }`}
                         >
                           {opt.key === 'EMAIL' && (
@@ -453,12 +455,12 @@ export function RemindersView({
                   </div>
                   {(channel === 'TELEGRAM' || channel === 'BOTH') &&
                     !telegramChatId && (
-                      <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-amber-500/10 border border-amber-500/20 px-3 py-2 text-[11px] text-amber-200">
+                      <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-amber-500/15 dark:bg-amber-500/10 border border-amber-500/25 dark:border-amber-500/20 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
                         <span>Aún no vinculaste tu Chat ID de Telegram.</span>
                         <button
                           type="button"
                           onClick={onOpenTelegramSettings}
-                          className="font-medium underline underline-offset-2 text-amber-100 hover:text-white flex-shrink-0"
+                          className="font-medium underline underline-offset-2 text-amber-950 dark:text-amber-100 hover:opacity-80 flex-shrink-0"
                         >
                           Vincular ahora
                         </button>
@@ -466,12 +468,11 @@ export function RemindersView({
                     )}
                 </div>
 
-                {/* Recurrence segmented pills */}
                 <div>
                   <span className="block text-[11px] font-medium text-zinc-500 mb-2">
                     Repetición
                   </span>
-                  <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-zinc-950 border border-zinc-800/90">
+                  <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800/90">
                     {RECURRENCE_OPTIONS.map((opt) => {
                       const active = recurrence === opt.key;
                       return (
@@ -481,8 +482,8 @@ export function RemindersView({
                           onClick={() => setRecurrence(opt.key)}
                           className={`py-1.5 px-2 rounded-lg text-xs font-medium transition ${
                             active
-                              ? 'bg-zinc-800 text-zinc-100 shadow-sm'
-                              : 'text-zinc-500 hover:text-zinc-300'
+                              ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 shadow-sm'
+                              : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
                           }`}
                         >
                           {opt.label}
@@ -493,7 +494,7 @@ export function RemindersView({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between px-5 py-3.5 pb-safe border-t border-zinc-800/80 bg-[#141417]">
+              <div className="flex items-center justify-between px-5 py-3.5 pb-safe border-t border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-[#141417]">
                 <span className="text-[11px] text-zinc-500 truncate pr-2">
                   {channel === 'TELEGRAM'
                     ? telegramChatId
@@ -509,14 +510,14 @@ export function RemindersView({
                   <button
                     type="button"
                     onClick={() => setModalOpen(false)}
-                    className="rounded-lg px-3.5 py-2 text-xs sm:text-sm text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition"
+                    className="rounded-lg px-3.5 py-2 text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
                     disabled={saving || !title.trim() || !triggerStr}
-                    className="rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs sm:text-sm px-4 py-2 transition disabled:opacity-40"
+                    className="rounded-lg bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950 font-medium text-xs sm:text-sm px-4 py-2 transition disabled:opacity-40"
                   >
                     {saving
                       ? 'Guardando...'

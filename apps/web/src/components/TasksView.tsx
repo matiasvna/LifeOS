@@ -51,9 +51,9 @@ const STATUS_COLUMNS: Array<{
   label: string;
   dot: string;
 }> = [
-  { key: 'TODO', label: 'Por hacer', dot: 'bg-zinc-500' },
-  { key: 'DOING', label: 'En curso', dot: 'bg-amber-400' },
-  { key: 'DONE', label: 'Hecho', dot: 'bg-emerald-400' },
+  { key: 'TODO', label: 'Por hacer', dot: 'bg-zinc-400 dark:bg-zinc-500' },
+  { key: 'DOING', label: 'En curso', dot: 'bg-amber-500 dark:bg-amber-400' },
+  { key: 'DONE', label: 'Hecho', dot: 'bg-emerald-500 dark:bg-emerald-400' },
 ];
 
 const PRIORITY_META: Record<
@@ -63,27 +63,27 @@ const PRIORITY_META: Record<
   LOW: {
     label: 'Baja',
     dot: 'bg-zinc-400',
-    badge: 'text-zinc-400 bg-zinc-800/80',
+    badge: 'text-zinc-600 dark:text-zinc-400 bg-zinc-200/70 dark:bg-zinc-800/80',
   },
   MEDIUM: {
     label: 'Media',
-    dot: 'bg-amber-400',
-    badge: 'text-amber-300 bg-amber-500/10',
+    dot: 'bg-amber-500 dark:bg-amber-400',
+    badge: 'text-amber-700 dark:text-amber-300 bg-amber-500/15 dark:bg-amber-500/10',
   },
   HIGH: {
     label: 'Alta',
-    dot: 'bg-rose-400',
-    badge: 'text-rose-300 bg-rose-500/10',
+    dot: 'bg-rose-500 dark:bg-rose-400',
+    badge: 'text-rose-700 dark:text-rose-300 bg-rose-500/15 dark:bg-rose-500/10',
   },
 };
 
 const FOLDER_COLORS: Array<{ key: FolderColor; dot: string; label: string }> = [
   { key: 'zinc', dot: 'bg-zinc-400', label: 'Gris' },
-  { key: 'emerald', dot: 'bg-emerald-400', label: 'Verde' },
-  { key: 'sky', dot: 'bg-sky-400', label: 'Azul' },
-  { key: 'amber', dot: 'bg-amber-400', label: 'Ámbar' },
-  { key: 'rose', dot: 'bg-rose-400', label: 'Rosa' },
-  { key: 'violet', dot: 'bg-violet-400', label: 'Violeta' },
+  { key: 'emerald', dot: 'bg-emerald-500 dark:bg-emerald-400', label: 'Verde' },
+  { key: 'sky', dot: 'bg-sky-500 dark:bg-sky-400', label: 'Azul' },
+  { key: 'amber', dot: 'bg-amber-500 dark:bg-amber-400', label: 'Ámbar' },
+  { key: 'rose', dot: 'bg-rose-500 dark:bg-rose-400', label: 'Rosa' },
+  { key: 'violet', dot: 'bg-violet-500 dark:bg-violet-400', label: 'Violeta' },
 ];
 
 function getFolderDot(color: FolderColor): string {
@@ -140,15 +140,12 @@ export function TasksView({
   const [priorityFilter, setPriorityFilter] = useState<'ALL' | TaskPriority>(
     'ALL'
   );
-  // 'ALL' | 'UNASSIGNED' | folder.id
   const [selectedFolder, setSelectedFolder] = useState<string>('ALL');
 
-  // Inline new folder creator
   const [addingFolder, setAddingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [newFolderColor, setNewFolderColor] = useState<FolderColor>('emerald');
 
-  // Task modal
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -267,7 +264,7 @@ export function TasksView({
     return (
       <div
         key={task.id}
-        className="group rounded-xl bg-zinc-950/90 border border-zinc-800/80 hover:border-zinc-700 p-3.5 transition"
+        className="group rounded-xl bg-zinc-50/80 dark:bg-zinc-950/90 border border-zinc-200/90 dark:border-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 p-3.5 transition"
       >
         <div className="flex items-start gap-2.5">
           <button
@@ -275,12 +272,12 @@ export function TasksView({
             disabled={readOnly}
             onClick={() => !readOnly && cycleStatus(task)}
             title={readOnly ? 'Solo lectura' : 'Cambiar estado'}
-            className="mt-0.5 text-zinc-500 hover:text-emerald-400 transition flex-shrink-0 disabled:cursor-default disabled:hover:text-zinc-500"
+            className="mt-0.5 text-zinc-400 dark:text-zinc-500 hover:text-emerald-500 dark:hover:text-emerald-400 transition flex-shrink-0 disabled:cursor-default disabled:hover:text-zinc-400 dark:disabled:hover:text-zinc-500"
           >
             {task.status === 'DONE' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
             ) : task.status === 'DOING' ? (
-              <Clock className="w-4 h-4 text-amber-400" />
+              <Clock className="w-4 h-4 text-amber-500 dark:text-amber-400" />
             ) : (
               <Circle className="w-4 h-4" />
             )}
@@ -290,14 +287,14 @@ export function TasksView({
             <p
               className={`text-sm font-medium leading-snug ${
                 task.status === 'DONE'
-                  ? 'line-through text-zinc-500'
-                  : 'text-zinc-100'
+                  ? 'line-through text-zinc-400 dark:text-zinc-500'
+                  : 'text-zinc-900 dark:text-zinc-100'
               }`}
             >
               {task.title}
             </p>
             {task.description && (
-              <p className="text-xs text-zinc-400 mt-1 line-clamp-2 whitespace-pre-line">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 line-clamp-2 whitespace-pre-line">
                 {task.description}
               </p>
             )}
@@ -316,7 +313,7 @@ export function TasksView({
             </span>
 
             {folder && selectedFolder === 'ALL' && (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-300">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300">
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${getFolderDot(folder.color)}`}
                 />
@@ -325,8 +322,8 @@ export function TasksView({
             )}
 
             {task.dueDate && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
-                <Calendar className="w-3 h-3 text-zinc-500" />
+              <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+                <Calendar className="w-3 h-3 text-zinc-400 dark:text-zinc-500" />
                 {formatLocalDateTime(task.dueDate)}
               </span>
             )}
@@ -345,7 +342,7 @@ export function TasksView({
                   })
                 }
                 title="Crear recordatorio"
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition"
+                className="p-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition"
               >
                 <BellPlus className="w-3.5 h-3.5" />
               </button>
@@ -353,7 +350,7 @@ export function TasksView({
                 type="button"
                 onClick={() => openEditModal(task)}
                 title="Editar"
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition"
+                className="p-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition"
               >
                 <Edit3 className="w-3.5 h-3.5" />
               </button>
@@ -361,7 +358,7 @@ export function TasksView({
                 type="button"
                 onClick={() => void onDelete(task.id)}
                 title="Eliminar"
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition"
+                className="p-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-500/10 transition"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -377,7 +374,7 @@ export function TasksView({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold text-zinc-100 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">
             Tareas
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
@@ -389,7 +386,7 @@ export function TasksView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg bg-[#111113] border border-zinc-800/90 p-0.5 text-xs">
+          <div className="inline-flex rounded-lg bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/90 p-0.5 text-xs shadow-sm dark:shadow-none">
             {(['ALL', 'HIGH', 'MEDIUM', 'LOW'] as const).map((p) => (
               <button
                 key={p}
@@ -397,8 +394,8 @@ export function TasksView({
                 onClick={() => setPriorityFilter(p)}
                 className={`px-2.5 py-1 rounded-md font-medium transition ${
                   priorityFilter === p
-                    ? 'bg-zinc-800 text-zinc-100'
-                    : 'text-zinc-500 hover:text-zinc-200'
+                    ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
                 }`}
               >
                 {p === 'ALL' ? 'Todas' : PRIORITY_META[p].label}
@@ -406,15 +403,15 @@ export function TasksView({
             ))}
           </div>
 
-          <div className="inline-flex rounded-lg bg-[#111113] border border-zinc-800/90 p-0.5">
+          <div className="inline-flex rounded-lg bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/90 p-0.5 shadow-sm dark:shadow-none">
             <button
               type="button"
               onClick={() => setViewMode('board')}
               title="Tablero"
               className={`p-1.5 rounded-md transition ${
                 viewMode === 'board'
-                  ? 'bg-zinc-800 text-zinc-100'
-                  : 'text-zinc-500 hover:text-zinc-200'
+                  ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
               }`}
             >
               <Columns3 className="w-4 h-4" />
@@ -425,8 +422,8 @@ export function TasksView({
               title="Lista"
               className={`p-1.5 rounded-md transition ${
                 viewMode === 'list'
-                  ? 'bg-zinc-800 text-zinc-100'
-                  : 'text-zinc-500 hover:text-zinc-200'
+                  ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200'
               }`}
             >
               <List className="w-4 h-4" />
@@ -437,7 +434,7 @@ export function TasksView({
             <button
               type="button"
               onClick={() => openCreateModal('TODO')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
             >
               <Plus className="w-4 h-4" />
               Nueva tarea
@@ -453,13 +450,13 @@ export function TasksView({
           onClick={() => setSelectedFolder('ALL')}
           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
             selectedFolder === 'ALL'
-              ? 'bg-zinc-800 text-zinc-100 border-zinc-700'
-              : 'bg-[#111113] text-zinc-400 border-zinc-800/80 hover:text-zinc-200 hover:border-zinc-700'
+              ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 border-zinc-900 dark:border-zinc-700'
+              : 'bg-white dark:bg-[#111113] text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800/80 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700'
           }`}
         >
-          <Folder className="w-3.5 h-3.5 text-zinc-400" />
+          <Folder className="w-3.5 h-3.5 opacity-70" />
           Todas
-          <span className="text-[11px] text-zinc-500">
+          <span className="text-[11px] opacity-65">
             {activeTasksCount('ALL')}
           </span>
         </button>
@@ -471,8 +468,8 @@ export function TasksView({
               key={folder.id}
               className={`group inline-flex items-center rounded-lg border transition ${
                 active
-                  ? 'bg-zinc-800 text-zinc-100 border-zinc-700'
-                  : 'bg-[#111113] text-zinc-400 border-zinc-800/80 hover:text-zinc-200 hover:border-zinc-700'
+                  ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 border-zinc-900 dark:border-zinc-700'
+                  : 'bg-white dark:bg-[#111113] text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800/80 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700'
               }`}
             >
               <button
@@ -486,7 +483,7 @@ export function TasksView({
                   className={`w-2 h-2 rounded-full ${getFolderDot(folder.color)}`}
                 />
                 {folder.name}
-                <span className="text-[11px] text-zinc-500">
+                <span className="text-[11px] opacity-65">
                   {activeTasksCount(folder.id)}
                 </span>
               </button>
@@ -495,7 +492,7 @@ export function TasksView({
                   type="button"
                   onClick={() => void handleDeleteFolder(folder)}
                   title={`Eliminar carpeta ${folder.name}`}
-                  className="pr-2 pl-0.5 py-1.5 text-zinc-600 hover:text-rose-400 transition"
+                  className="pr-2 pl-0.5 py-1.5 opacity-60 hover:opacity-100 hover:text-rose-400 transition"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -510,12 +507,12 @@ export function TasksView({
             onClick={() => setSelectedFolder('UNASSIGNED')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
               selectedFolder === 'UNASSIGNED'
-                ? 'bg-zinc-800 text-zinc-100 border-zinc-700'
-                : 'bg-[#111113] text-zinc-500 border-zinc-800/80 hover:text-zinc-200 hover:border-zinc-700'
+                ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 border-zinc-900 dark:border-zinc-700'
+                : 'bg-white dark:bg-[#111113] text-zinc-500 border-zinc-200 dark:border-zinc-800/80 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700'
             }`}
           >
             Sin carpeta
-            <span className="text-[11px] text-zinc-600">
+            <span className="text-[11px] opacity-65">
               {activeTasksCount('UNASSIGNED')}
             </span>
           </button>
@@ -525,7 +522,7 @@ export function TasksView({
           (addingFolder ? (
             <form
               onSubmit={handleCreateFolder}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#141417] border border-zinc-700 px-2.5 py-1"
+              className="inline-flex items-center gap-2 rounded-lg bg-white dark:bg-[#141417] border border-zinc-300 dark:border-zinc-700 px-2.5 py-1 shadow-sm dark:shadow-none"
             >
               <div className="flex items-center gap-1">
                 {FOLDER_COLORS.map((c) => (
@@ -536,7 +533,7 @@ export function TasksView({
                     title={c.label}
                     className={`w-3.5 h-3.5 rounded-full ${c.dot} transition ${
                       newFolderColor === c.key
-                        ? 'ring-2 ring-white ring-offset-1 ring-offset-[#141417]'
+                        ? 'ring-2 ring-zinc-900 dark:ring-white ring-offset-1 ring-offset-white dark:ring-offset-[#141417]'
                         : 'opacity-45 hover:opacity-80'
                     }`}
                   />
@@ -548,12 +545,12 @@ export function TasksView({
                 value={newFolderName}
                 onChange={(e) => setNewFolderName(e.target.value)}
                 placeholder="Nombre..."
-                className="w-28 sm:w-36 bg-transparent text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
+                className="w-28 sm:w-36 bg-transparent text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={!newFolderName.trim()}
-                className="text-[11px] font-medium px-2 py-0.5 rounded bg-zinc-100 text-zinc-950 hover:bg-white disabled:opacity-40"
+                className="text-[11px] font-medium px-2 py-0.5 rounded bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-white disabled:opacity-40"
               >
                 Crear
               </button>
@@ -563,7 +560,7 @@ export function TasksView({
                   setAddingFolder(false);
                   setNewFolderName('');
                 }}
-                className="text-zinc-500 hover:text-zinc-200"
+                className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -572,7 +569,7 @@ export function TasksView({
             <button
               type="button"
               onClick={() => setAddingFolder(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-zinc-100 border border-dashed border-zinc-800 hover:border-zinc-600 transition"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 border border-dashed border-zinc-300 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 transition"
             >
               <FolderPlus className="w-3.5 h-3.5" />
               Nueva carpeta
@@ -588,15 +585,15 @@ export function TasksView({
             return (
               <div
                 key={col.key}
-                className="rounded-2xl bg-[#111113] border border-zinc-800/80 p-3.5 flex flex-col min-h-[220px]"
+                className="rounded-2xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/80 p-3.5 flex flex-col min-h-[220px] shadow-sm dark:shadow-none"
               >
                 <div className="flex items-center justify-between mb-3 px-1">
                   <div className="flex items-center gap-2">
                     <span className={`w-2 h-2 rounded-full ${col.dot}`} />
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
                       {col.label}
                     </h2>
-                    <span className="text-[11px] text-zinc-500">
+                    <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
                       {colTasks.length}
                     </span>
                   </div>
@@ -604,7 +601,7 @@ export function TasksView({
                     <button
                       type="button"
                       onClick={() => openCreateModal(col.key)}
-                      className="p-1 rounded-md text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 transition"
+                      className="p-1 rounded-md text-zinc-400 dark:text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
                       title={`Agregar en ${col.label}`}
                     >
                       <Plus className="w-4 h-4" />
@@ -614,7 +611,7 @@ export function TasksView({
 
                 <div className="space-y-2 flex-1">
                   {colTasks.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-zinc-800 py-8 text-center text-xs text-zinc-600">
+                    <div className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 py-8 text-center text-xs text-zinc-400 dark:text-zinc-600">
                       Sin tareas
                     </div>
                   ) : (
@@ -628,7 +625,7 @@ export function TasksView({
       ) : (
         <div className="space-y-2">
           {filteredTasks.length === 0 ? (
-            <div className="rounded-2xl bg-[#111113] border border-zinc-800/80 py-12 text-center text-sm text-zinc-500">
+            <div className="rounded-2xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/80 py-12 text-center text-sm text-zinc-500">
               No hay tareas para mostrar.
             </div>
           ) : (
@@ -640,20 +637,20 @@ export function TasksView({
       {/* Linear-style Composer Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/50 dark:bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <div className="w-full sm:max-w-[540px] rounded-t-2xl sm:rounded-2xl bg-[#141417] border border-zinc-800 shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-800/80">
-              <span className="text-xs font-medium text-zinc-400">
+          <div className="w-full sm:max-w-[540px] rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#141417] border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800/80">
+              <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                 {editingTask ? 'Editar tarea' : 'Nueva tarea'}
               </span>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1 rounded-md text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 transition"
+                className="p-1 rounded-md text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -668,7 +665,7 @@ export function TasksView({
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
                   placeholder="Nombre de la tarea..."
-                  className="w-full bg-transparent text-lg font-medium text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
+                  className="w-full bg-transparent text-lg font-medium text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none"
                 />
                 <textarea
                   rows={3}
@@ -677,12 +674,11 @@ export function TasksView({
                     setForm({ ...form, description: e.target.value })
                   }
                   placeholder="Agregar descripción, notas o checklist (Markdown)..."
-                  className="w-full bg-transparent text-sm text-zinc-300 placeholder:text-zinc-600 focus:outline-none resize-none leading-relaxed"
+                  className="w-full bg-transparent text-sm text-zinc-700 dark:text-zinc-300 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none resize-none leading-relaxed"
                 />
               </div>
 
-              <div className="px-5 py-4 bg-zinc-950/50 border-t border-zinc-800/80 space-y-4">
-                {/* Folder Picker */}
+              <div className="px-5 py-4 bg-zinc-50 dark:bg-zinc-950/50 border-t border-zinc-200 dark:border-zinc-800/80 space-y-4">
                 {folders.length > 0 && (
                   <div>
                     <span className="block text-[11px] font-medium text-zinc-500 mb-2">
@@ -694,8 +690,8 @@ export function TasksView({
                         onClick={() => setForm({ ...form, folderId: null })}
                         className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition ${
                           form.folderId === null
-                            ? 'bg-zinc-800 text-zinc-100 border-zinc-700'
-                            : 'bg-zinc-950 text-zinc-500 border-zinc-800 hover:text-zinc-200'
+                            ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 border-zinc-900 dark:border-zinc-700'
+                            : 'bg-white dark:bg-zinc-950 text-zinc-500 border-zinc-200 dark:border-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
                         }`}
                       >
                         Sin carpeta
@@ -711,8 +707,8 @@ export function TasksView({
                             }
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition ${
                               active
-                                ? 'bg-zinc-800 text-zinc-100 border-zinc-700'
-                                : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                                ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 border-zinc-900 dark:border-zinc-700'
+                                : 'bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
                             }`}
                           >
                             <span
@@ -727,12 +723,11 @@ export function TasksView({
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Status Pills */}
                   <div>
                     <span className="block text-[11px] font-medium text-zinc-500 mb-2">
                       Estado
                     </span>
-                    <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-zinc-950 border border-zinc-800/90">
+                    <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800/90">
                       {STATUS_COLUMNS.map((col) => {
                         const active = form.status === col.key;
                         return (
@@ -742,8 +737,8 @@ export function TasksView({
                             onClick={() => setForm({ ...form, status: col.key })}
                             className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-medium transition ${
                               active
-                                ? 'bg-zinc-800 text-zinc-100 shadow-sm'
-                                : 'text-zinc-500 hover:text-zinc-300'
+                                ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 shadow-sm'
+                                : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
                             }`}
                           >
                             <span
@@ -756,12 +751,11 @@ export function TasksView({
                     </div>
                   </div>
 
-                  {/* Priority Pills */}
                   <div>
                     <span className="block text-[11px] font-medium text-zinc-500 mb-2">
                       Prioridad
                     </span>
-                    <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-zinc-950 border border-zinc-800/90">
+                    <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800/90">
                       {(['LOW', 'MEDIUM', 'HIGH'] as const).map((p) => {
                         const active = form.priority === p;
                         return (
@@ -771,8 +765,8 @@ export function TasksView({
                             onClick={() => setForm({ ...form, priority: p })}
                             className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-medium transition ${
                               active
-                                ? 'bg-zinc-800 text-zinc-100 shadow-sm'
-                                : 'text-zinc-500 hover:text-zinc-300'
+                                ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 shadow-sm'
+                                : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
                             }`}
                           >
                             <span
@@ -786,7 +780,6 @@ export function TasksView({
                   </div>
                 </div>
 
-                {/* Date with quick presets */}
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-medium text-zinc-500">
@@ -810,7 +803,7 @@ export function TasksView({
                               dueDateStr: getQuickDatePreset(presetKey),
                             })
                           }
-                          className="text-[11px] px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-100 hover:border-zinc-700 transition"
+                          className="text-[11px] px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 transition"
                         >
                           {label}
                         </button>
@@ -823,12 +816,12 @@ export function TasksView({
                     onChange={(e) =>
                       setForm({ ...form, dueDateStr: e.target.value })
                     }
-                    className="w-full rounded-xl bg-zinc-950 border border-zinc-800/90 px-3 py-2 text-xs sm:text-sm text-zinc-200 focus:outline-none focus:border-zinc-500 transition"
+                    className="w-full rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800/90 px-3 py-2 text-xs sm:text-sm text-zinc-900 dark:text-zinc-200 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 transition"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-between px-5 py-3.5 pb-safe border-t border-zinc-800/80 bg-[#141417]">
+              <div className="flex items-center justify-between px-5 py-3.5 pb-safe border-t border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-[#141417]">
                 <span className="text-[11px] text-zinc-500">
                   Se sincroniza en UTC
                 </span>
@@ -836,14 +829,14 @@ export function TasksView({
                   <button
                     type="button"
                     onClick={() => setModalOpen(false)}
-                    className="rounded-lg px-3.5 py-2 text-xs sm:text-sm text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition"
+                    className="rounded-lg px-3.5 py-2 text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
                     disabled={saving || !form.title.trim()}
-                    className="rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-xs sm:text-sm px-4 py-2 transition disabled:opacity-40"
+                    className="rounded-lg bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950 font-medium text-xs sm:text-sm px-4 py-2 transition disabled:opacity-40"
                   >
                     {saving
                       ? 'Guardando...'

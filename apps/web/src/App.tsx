@@ -8,8 +8,10 @@ import {
   LayoutDashboard,
   Lock,
   LogOut,
+  Moon,
   Send,
   Shield,
+  Sun,
   WifiOff,
 } from 'lucide-react';
 import { AccessModal } from './components/AccessModal';
@@ -26,6 +28,7 @@ import { TasksView } from './components/TasksView';
 import { TelegramModal } from './components/TelegramModal';
 import { useAuth } from './hooks/useAuth';
 import { useLifeOSData } from './hooks/useLifeOSData';
+import { useTheme } from './hooks/useTheme';
 import type { NavSection, Task } from './types';
 
 const NAV_ITEMS: Array<{
@@ -41,6 +44,7 @@ const NAV_ITEMS: Array<{
 ];
 
 export default function App() {
+  const { theme, toggleTheme } = useTheme();
   const authState = useAuth();
   const isAuthenticated = Boolean(authState.user || authState.demoMode);
   const canLoadData =
@@ -58,10 +62,12 @@ export default function App() {
 
   if (
     authState.loading ||
-    (authState.user && !authState.demoMode && authState.accessStatus === 'checking')
+    (authState.user &&
+      !authState.demoMode &&
+      authState.accessStatus === 'checking')
   ) {
     return (
-      <div className="min-h-screen bg-zinc-950 flex flex-col items-center justify-center gap-4">
+      <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex flex-col items-center justify-center gap-4">
         <LifeOSLogo size="lg" showWordmark />
         <p className="text-xs text-zinc-500 animate-pulse">
           Verificando acceso...
@@ -71,22 +77,28 @@ export default function App() {
   }
 
   if (!isAuthenticated) {
-    return <LoginScreen authState={authState} />;
+    return (
+      <LoginScreen
+        authState={authState}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
+    );
   }
 
   if (!authState.demoMode && authState.accessStatus === 'denied') {
     return (
-      <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">
-        <div className="w-full max-w-[390px] rounded-2xl bg-[#111113] border border-zinc-800/90 p-7 text-center shadow-2xl">
-          <div className="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto mb-4">
-            <Lock className="w-5 h-5 text-zinc-400" />
+      <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex items-center justify-center p-4">
+        <div className="w-full max-w-[390px] rounded-2xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/90 p-7 text-center shadow-xl dark:shadow-2xl">
+          <div className="w-11 h-11 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center mx-auto mb-4">
+            <Lock className="w-5 h-5 text-zinc-500 dark:text-zinc-400" />
           </div>
-          <h1 className="text-lg font-semibold text-zinc-100">
+          <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
             Acceso por invitación
           </h1>
-          <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-2 leading-relaxed">
             La cuenta{' '}
-            <span className="text-zinc-200 font-medium">
+            <span className="text-zinc-900 dark:text-zinc-200 font-medium">
               {authState.user?.email}
             </span>{' '}
             no está autorizada para ingresar a esta instancia privada de LifeOS.
@@ -97,7 +109,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => void authState.signOut()}
-            className="mt-6 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 font-medium text-sm py-2.5 px-4 transition"
+            className="mt-6 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950 font-medium text-sm py-2.5 px-4 transition"
           >
             <LogOut className="w-4 h-4" />
             Cerrar sesión
@@ -127,12 +139,26 @@ export default function App() {
     : authState.user?.displayName || authState.user?.email || 'Cuenta Personal';
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col lg:flex-row transition-colors">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-[#111113] border-r border-zinc-800/80 p-4 justify-between">
+      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-white dark:bg-[#111113] border-r border-zinc-200 dark:border-zinc-800/80 p-4 justify-between transition-colors">
         <div className="space-y-6">
-          <div className="px-1.5 pt-1">
+          <div className="px-1.5 pt-1 flex items-center justify-between">
             <LifeOSLogo size="sm" showWordmark />
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={
+                theme === 'dark' ? 'Cambiar a modo día' : 'Cambiar a modo oscuro'
+              }
+              className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </button>
           </div>
 
           <nav className="space-y-1" aria-label="Navegación principal">
@@ -146,18 +172,22 @@ export default function App() {
                   onClick={() => setSection(item.id)}
                   className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium transition ${
                     active
-                      ? 'bg-zinc-800/90 text-zinc-100'
-                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/40'
+                      ? 'bg-zinc-900/[0.07] dark:bg-zinc-800/90 text-zinc-950 dark:text-zinc-100'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-900/[0.04] dark:hover:bg-zinc-800/40'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
                     <Icon
-                      className={`w-4 h-4 ${active ? 'text-zinc-100' : 'text-zinc-500'}`}
+                      className={`w-4 h-4 ${
+                        active
+                          ? 'text-zinc-900 dark:text-zinc-100'
+                          : 'text-zinc-400 dark:text-zinc-500'
+                      }`}
                     />
                     {item.label}
                   </span>
                   {item.id === 'reminders' && pendingRemindersCount > 0 && (
-                    <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-zinc-700/80 text-zinc-200">
+                    <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-zinc-200 dark:bg-zinc-700/80 text-zinc-700 dark:text-zinc-200">
                       {pendingRemindersCount}
                     </span>
                   )}
@@ -167,29 +197,35 @@ export default function App() {
           </nav>
         </div>
 
-        <div className="space-y-2.5 pt-4 border-t border-zinc-800/80">
-          <div className="flex items-center gap-2 text-[11px] px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800/80">
+        <div className="space-y-2.5 pt-4 border-t border-zinc-200 dark:border-zinc-800/80">
+          <div className="flex items-center gap-2 text-[11px] px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800/80">
             {authState.demoMode ? (
               <>
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0" />
-                <span className="text-zinc-400 truncate">Modo Demo local</span>
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-amber-400 flex-shrink-0" />
+                <span className="text-zinc-600 dark:text-zinc-400 truncate">
+                  Vista previa
+                </span>
               </>
             ) : data.syncError ? (
               <>
-                <WifiOff className="w-3.5 h-3.5 text-rose-400 flex-shrink-0" />
-                <span className="text-rose-300 truncate">Error de sync</span>
+                <WifiOff className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 flex-shrink-0" />
+                <span className="text-rose-600 dark:text-rose-300 truncate">
+                  Error de sync
+                </span>
               </>
             ) : (
               <>
-                <Cloud className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
-                <span className="text-zinc-400 truncate">Sincronizado</span>
+                <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                <span className="text-zinc-600 dark:text-zinc-400 truncate">
+                  Sincronizado
+                </span>
               </>
             )}
           </div>
 
           <div className="flex items-center justify-between gap-2 px-1.5">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-zinc-200 truncate">
+              <p className="text-xs font-medium text-zinc-800 dark:text-zinc-200 truncate">
                 {userLabel}
               </p>
               {authState.user?.email && (
@@ -208,10 +244,10 @@ export default function App() {
                       ? `Telegram vinculado (${data.telegramChatId})`
                       : 'Vincular Telegram'
                   }
-                  className={`p-1.5 rounded-lg hover:bg-zinc-800 transition ${
+                  className={`p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition ${
                     data.telegramChatId
-                      ? 'text-emerald-400 hover:text-emerald-300'
-                      : 'text-zinc-500 hover:text-zinc-100'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
                   }`}
                 >
                   <Send className="w-4 h-4" />
@@ -222,7 +258,7 @@ export default function App() {
                   type="button"
                   onClick={() => setAccessModalOpen(true)}
                   title="Administrar accesos"
-                  className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 transition"
+                  className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
                 >
                   <Shield className="w-4 h-4" />
                 </button>
@@ -231,7 +267,7 @@ export default function App() {
                 type="button"
                 onClick={() => void authState.signOut()}
                 title="Cerrar sesión"
-                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-100 hover:bg-zinc-800 transition"
+                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -241,23 +277,37 @@ export default function App() {
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="lg:hidden sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80 px-4 pt-safe pb-3 flex items-center justify-between">
+      <header className="lg:hidden sticky top-0 z-30 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800/80 px-4 pt-safe pb-3 flex items-center justify-between transition-colors">
         <LifeOSLogo size="sm" showWordmark />
         <div className="flex items-center gap-1.5">
           {authState.demoMode && (
-            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 border border-zinc-700">
+            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
               VISTA PREVIA
             </span>
           )}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={
+              theme === 'dark' ? 'Cambiar a modo día' : 'Cambiar a modo oscuro'
+            }
+            className="p-2 rounded-lg text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
+          >
+            {theme === 'dark' ? (
+              <Sun className="w-4 h-4" />
+            ) : (
+              <Moon className="w-4 h-4" />
+            )}
+          </button>
           {!authState.demoMode && (
             <button
               type="button"
               onClick={() => setTelegramModalOpen(true)}
               title="Configurar Telegram"
-              className={`p-2 rounded-lg bg-zinc-900 border border-zinc-800 ${
+              className={`p-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 ${
                 data.telegramChatId
-                  ? 'text-emerald-400'
-                  : 'text-zinc-400 hover:text-zinc-100'
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
               }`}
             >
               <Send className="w-4 h-4" />
@@ -268,7 +318,7 @@ export default function App() {
               type="button"
               onClick={() => setAccessModalOpen(true)}
               title="Administrar accesos"
-              className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 bg-zinc-900 border border-zinc-800"
+              className="p-2 rounded-lg text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
             >
               <Shield className="w-4 h-4" />
             </button>
@@ -277,7 +327,7 @@ export default function App() {
             type="button"
             onClick={() => void authState.signOut()}
             title="Salir"
-            className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 bg-zinc-900 border border-zinc-800"
+            className="p-2 rounded-lg text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
           >
             <LogOut className="w-4 h-4" />
           </button>
@@ -288,14 +338,14 @@ export default function App() {
       <main className="flex-1 lg:pl-60 pb-24 lg:pb-10">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
           {authState.demoMode && (
-            <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl bg-[#111113] border border-zinc-800 px-4 py-2.5 text-xs text-zinc-400">
+            <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 px-4 py-2.5 text-xs text-zinc-600 dark:text-zinc-400 shadow-sm dark:shadow-none">
               <span>
                 Vista previa de solo lectura · No se guarda ningún dato.
               </span>
               <button
                 type="button"
                 onClick={() => void authState.signOut()}
-                className="text-zinc-100 font-medium hover:underline underline-offset-2 self-start sm:self-auto"
+                className="text-zinc-900 dark:text-zinc-100 font-medium hover:underline underline-offset-2 self-start sm:self-auto"
               >
                 Iniciar sesión con Google →
               </button>
@@ -303,7 +353,7 @@ export default function App() {
           )}
 
           {data.syncError && (
-            <div className="mb-5 rounded-xl bg-rose-500/10 border border-rose-500/25 p-3.5 text-xs text-rose-300">
+            <div className="mb-5 rounded-xl bg-rose-500/10 border border-rose-500/25 p-3.5 text-xs text-rose-600 dark:text-rose-300">
               {data.syncError}
             </div>
           )}
@@ -382,7 +432,7 @@ export default function App() {
       {/* Mobile Native-Style Bottom Navigation Bar */}
       <nav
         aria-label="Navegación móvil"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#111113]/95 backdrop-blur-md border-t border-zinc-800/80 px-2 pt-2 pb-safe"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#111113]/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800/80 px-2 pt-2 pb-safe transition-colors"
       >
         <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
           {NAV_ITEMS.map((item) => {
@@ -394,7 +444,9 @@ export default function App() {
                 type="button"
                 onClick={() => setSection(item.id)}
                 className={`relative flex flex-col items-center justify-center py-1.5 rounded-lg transition ${
-                  active ? 'text-zinc-100' : 'text-zinc-500 hover:text-zinc-300'
+                  active
+                    ? 'text-zinc-950 dark:text-zinc-100'
+                    : 'text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
                 }`}
               >
                 <Icon className="w-5 h-5" />
@@ -402,7 +454,7 @@ export default function App() {
                   {item.label}
                 </span>
                 {item.id === 'reminders' && pendingRemindersCount > 0 && (
-                  <span className="absolute top-1 right-3 w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  <span className="absolute top-1 right-3 w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
                 )}
               </button>
             );
