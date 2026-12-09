@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Bell,
   Calendar as CalendarIcon,
@@ -9,6 +9,7 @@ import {
   Lock,
   LogOut,
   Moon,
+  Search,
   Send,
   Shield,
   Sun,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { AccessModal } from './components/AccessModal';
 import { CalendarView } from './components/CalendarView';
+import { CommandPalette } from './components/CommandPalette';
 import { LifeOSLogo } from './components/LifeOSLogo';
 import { LoginScreen } from './components/LoginScreen';
 import { NotesView } from './components/NotesView';
@@ -29,7 +31,7 @@ import { TelegramModal } from './components/TelegramModal';
 import { useAuth } from './hooks/useAuth';
 import { useLifeOSData } from './hooks/useLifeOSData';
 import { useTheme } from './hooks/useTheme';
-import type { NavSection, Task } from './types';
+import type { NavSection, Reminder, Task } from './types';
 
 const NAV_ITEMS: Array<{
   id: NavSection;
@@ -59,6 +61,29 @@ export default function App() {
   );
   const [accessModalOpen, setAccessModalOpen] = useState(false);
   const [telegramModalOpen, setTelegramModalOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  // Direct modal / focus triggers from Inicio & Command Palette
+  const [newTaskToken, setNewTaskToken] = useState(0);
+  const [newReminderToken, setNewReminderToken] = useState(0);
+  const [newNoteToken, setNewNoteToken] = useState(0);
+  const [editTaskRequest, setEditTaskRequest] = useState<Task | null>(null);
+  const [editReminderRequest, setEditReminderRequest] =
+    useState<Reminder | null>(null);
+  const [selectNoteId, setSelectNoteId] = useState<string | null>(null);
+
+  // Global Ctrl+K / Cmd+K shortcut
+  useEffect(() => {
+    if (!canLoadData) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canLoadData]);
 
   if (
     authState.loading ||
@@ -128,6 +153,21 @@ export default function App() {
     setSection('reminders');
   };
 
+  const openNewTaskDirect = () => {
+    setSection('tasks');
+    setNewTaskToken((n) => n + 1);
+  };
+
+  const openNewReminderDirect = () => {
+    setSection('reminders');
+    setNewReminderToken((n) => n + 1);
+  };
+
+  const openNewNoteDirect = () => {
+    setSection('notes');
+    setNewNoteToken((n) => n + 1);
+  };
+
   const handleToggleTaskDone = (task: Task) => {
     void data.updateTask(task.id, {
       status: task.status === 'DONE' ? 'TODO' : 'DONE',
@@ -142,7 +182,7 @@ export default function App() {
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col lg:flex-row transition-colors">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-white dark:bg-[#111113] border-r border-zinc-200 dark:border-zinc-800/80 p-4 justify-between transition-colors">
-        <div className="space-y-6">
+        <div className="space-y-5">
           <div className="px-1.5 pt-1 flex items-center justify-between">
             <LifeOSLogo size="sm" showWordmark />
             <button
@@ -160,6 +200,21 @@ export default function App() {
               )}
             </button>
           </div>
+
+          {/* Search trigger (Ctrl+K) */}
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800/80 text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700 transition"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Search className="w-3.5 h-3.5" />
+              Buscar…
+            </span>
+            <kbd className="text-[10px] font-sans px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
+              Ctrl K
+            </kbd>
+          </button>
 
           <nav className="space-y-1" aria-label="Navegación principal">
             {NAV_ITEMS.map((item) => {
@@ -280,11 +335,14 @@ export default function App() {
       <header className="lg:hidden sticky top-0 z-30 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800/80 px-4 pt-safe pb-3 flex items-center justify-between transition-colors">
         <LifeOSLogo size="sm" showWordmark />
         <div className="flex items-center gap-1.5">
-          {authState.demoMode && (
-            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
-              VISTA PREVIA
-            </span>
-          )}
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            title="Buscar"
+            className="p-2 rounded-lg text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800"
+          >
+            <Search className="w-4 h-4" />
+          </button>
           <button
             type="button"
             onClick={toggleTheme}
@@ -366,6 +424,9 @@ export default function App() {
               reminders={data.reminders}
               readOnly={authState.demoMode}
               onNavigate={setSection}
+              onQuickCreateTask={data.createTask}
+              onOpenNewTaskModal={openNewTaskDirect}
+              onOpenNewReminderModal={openNewReminderDirect}
               onToggleTaskDone={handleToggleTaskDone}
             />
           )}
@@ -375,11 +436,17 @@ export default function App() {
               folders={data.folders}
               tasks={data.tasks}
               readOnly={authState.demoMode}
+              telegramChatId={data.telegramChatId}
+              openCreateToken={newTaskToken}
+              editTaskRequest={editTaskRequest}
+              onClearEditTaskRequest={() => setEditTaskRequest(null)}
               onCreateFolder={data.createFolder}
               onDeleteFolder={data.deleteFolder}
               onCreate={data.createTask}
+              onCreateReminder={data.createReminder}
               onUpdate={data.updateTask}
               onDelete={data.deleteTask}
+              onDeleteBatch={data.deleteTasksBatch}
               onQuickReminder={(preset) => openQuickReminder(preset)}
             />
           )}
@@ -405,6 +472,9 @@ export default function App() {
             <NotesView
               notes={data.notes}
               readOnly={authState.demoMode}
+              selectNoteId={selectNoteId}
+              onClearSelectNoteId={() => setSelectNoteId(null)}
+              openCreateToken={newNoteToken}
               onCreate={data.createNote}
               onUpdate={data.updateNote}
               onDelete={data.deleteNote}
@@ -418,6 +488,9 @@ export default function App() {
               userEmail={authState.user?.email ?? null}
               telegramChatId={data.telegramChatId}
               readOnly={authState.demoMode}
+              openCreateToken={newReminderToken}
+              editReminderRequest={editReminderRequest}
+              onClearEditReminderRequest={() => setEditReminderRequest(null)}
               onOpenTelegramSettings={() => setTelegramModalOpen(true)}
               preset={reminderPreset}
               onClearPreset={() => setReminderPreset(null)}
@@ -461,6 +534,34 @@ export default function App() {
           })}
         </div>
       </nav>
+
+      {/* Global Command Palette (Ctrl+K / Cmd+K) */}
+      <CommandPalette
+        open={paletteOpen}
+        readOnly={authState.demoMode}
+        theme={theme}
+        folders={data.folders}
+        tasks={data.tasks}
+        notes={data.notes}
+        reminders={data.reminders}
+        onClose={() => setPaletteOpen(false)}
+        onSelectTask={(task) => {
+          setSection('tasks');
+          if (!authState.demoMode) setEditTaskRequest(task);
+        }}
+        onSelectNote={(noteId) => {
+          setSection('notes');
+          setSelectNoteId(noteId);
+        }}
+        onSelectReminder={(rem) => {
+          setSection('reminders');
+          if (!authState.demoMode) setEditReminderRequest(rem);
+        }}
+        onNewTask={openNewTaskDirect}
+        onNewReminder={openNewReminderDirect}
+        onNewNote={openNewNoteDirect}
+        onToggleTheme={toggleTheme}
+      />
 
       {/* Discreet Admin Access Modal */}
       {authState.isAdmin && authState.user?.email && (

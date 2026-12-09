@@ -21,6 +21,7 @@ import type {
   NoteInput,
   Reminder,
   ReminderInput,
+  Subtask,
   Task,
   TaskFolder,
   TaskFolderInput,
@@ -57,6 +58,10 @@ function createStaticDemoPreview(): {
         status: 'DOING',
         priority: 'HIGH',
         folderId: 'demo-f-trabajo',
+        subtasks: [
+          { id: 'st-1', title: 'Revisar métricas principales', done: true },
+          { id: 'st-2', title: 'Ajustar slides finales', done: false },
+        ],
         dueDate: inTwoHours,
         createdAt: yesterday,
         updatedAt: now,
@@ -68,6 +73,7 @@ function createStaticDemoPreview(): {
         status: 'TODO',
         priority: 'MEDIUM',
         folderId: 'demo-f-casa',
+        subtasks: [],
         dueDate: tomorrow,
         createdAt: yesterday,
         updatedAt: now,
@@ -79,6 +85,7 @@ function createStaticDemoPreview(): {
         status: 'TODO',
         priority: 'LOW',
         folderId: 'demo-f-personal',
+        subtasks: [],
         dueDate: inThreeDays,
         createdAt: now,
         updatedAt: now,
@@ -90,6 +97,7 @@ function createStaticDemoPreview(): {
         status: 'DONE',
         priority: 'LOW',
         folderId: 'demo-f-casa',
+        subtasks: [],
         dueDate: yesterday,
         createdAt: yesterday,
         updatedAt: now,
@@ -242,6 +250,13 @@ export function useLifeOSData(
             status: (data.status as Task['status']) ?? 'TODO',
             priority: (data.priority as Task['priority']) ?? 'MEDIUM',
             folderId: data.folderId ? String(data.folderId) : null,
+            subtasks: Array.isArray(data.subtasks)
+              ? data.subtasks.map((s: Record<string, unknown>) => ({
+                  id: String(s.id ?? crypto.randomUUID()),
+                  title: String(s.title ?? ''),
+                  done: Boolean(s.done),
+                }))
+              : [],
             dueDate: toDate(data.dueDate),
             createdAt: toDate(data.createdAt) ?? new Date(),
             updatedAt: toDate(data.updatedAt) ?? new Date(),
@@ -365,19 +380,25 @@ export function useLifeOSData(
   };
 
   // --- TASKS CRUD ---
-  const createTask = async (input: TaskInput) => {
-    if (demoMode || !db || !uid) return;
+  const createTask = async (input: TaskInput): Promise<string> => {
+    if (demoMode || !db || !uid) return '';
     const now = new Date();
-    await addDoc(collection(db, 'users', uid, 'tasks'), {
+    const ref = await addDoc(collection(db, 'users', uid, 'tasks'), {
       title: input.title,
       description: input.description,
       status: input.status,
       priority: input.priority,
       folderId: input.folderId ?? null,
+      subtasks: (input.subtasks ?? []).map((s: Subtask) => ({
+        id: s.id,
+        title: s.title,
+        done: s.done,
+      })),
       dueDate: toUtcTimestamp(input.dueDate),
       createdAt: Timestamp.fromDate(now),
       updatedAt: Timestamp.fromDate(now),
     });
+    return ref.id;
   };
 
   const updateTask = async (id: string, patch: Partial<TaskInput>) => {
@@ -390,6 +411,7 @@ export function useLifeOSData(
     if (patch.status !== undefined) payload.status = patch.status;
     if (patch.priority !== undefined) payload.priority = patch.priority;
     if (patch.folderId !== undefined) payload.folderId = patch.folderId;
+    if (patch.subtasks !== undefined) payload.subtasks = patch.subtasks;
     if (patch.dueDate !== undefined) {
       payload.dueDate = toUtcTimestamp(patch.dueDate);
     }
@@ -399,6 +421,15 @@ export function useLifeOSData(
   const deleteTask = async (id: string) => {
     if (demoMode || !db || !uid) return;
     await deleteDoc(doc(db, 'users', uid, 'tasks', id));
+  };
+
+  const deleteTasksBatch = async (ids: string[]) => {
+    if (demoMode || !db || !uid || ids.length === 0) return;
+    const firestore = db;
+    const ownerUid = uid;
+    await Promise.all(
+      ids.map((id) => deleteDoc(doc(firestore, 'users', ownerUid, 'tasks', id)))
+    );
   };
 
   // --- NOTES CRUD ---
@@ -508,6 +539,7 @@ export function useLifeOSData(
     createTask,
     updateTask,
     deleteTask,
+    deleteTasksBatch,
     createNote,
     updateNote,
     deleteNote,

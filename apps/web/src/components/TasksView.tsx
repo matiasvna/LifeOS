@@ -1,7 +1,9 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type DragEvent, type FormEvent } from 'react';
 import {
+  Bell,
   BellPlus,
   Calendar,
+  Check,
   CheckCircle2,
   Circle,
   Clock,
@@ -10,7 +12,10 @@ import {
   Folder,
   FolderPlus,
   List,
+  ListChecks,
+  Mail,
   Plus,
+  Send,
   Trash2,
   X,
 } from 'lucide-react';
@@ -21,6 +26,9 @@ import {
 } from '../lib/dates';
 import type {
   FolderColor,
+  ReminderChannel,
+  ReminderInput,
+  Subtask,
   Task,
   TaskFolder,
   TaskFolderInput,
@@ -33,11 +41,17 @@ interface TasksViewProps {
   folders: TaskFolder[];
   tasks: Task[];
   readOnly?: boolean;
+  telegramChatId: string;
+  openCreateToken?: number;
+  editTaskRequest?: Task | null;
+  onClearEditTaskRequest?: () => void;
   onCreateFolder: (input: TaskFolderInput) => Promise<string>;
   onDeleteFolder: (id: string) => Promise<void>;
-  onCreate: (input: TaskInput) => Promise<void>;
+  onCreate: (input: TaskInput) => Promise<string>;
+  onCreateReminder: (input: ReminderInput) => Promise<void>;
   onUpdate: (id: string, patch: Partial<TaskInput>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  onDeleteBatch: (ids: string[]) => Promise<void>;
   onQuickReminder: (preset: {
     targetId: string;
     targetType: 'TASK';
@@ -63,17 +77,20 @@ const PRIORITY_META: Record<
   LOW: {
     label: 'Baja',
     dot: 'bg-zinc-400',
-    badge: 'text-zinc-600 dark:text-zinc-400 bg-zinc-200/70 dark:bg-zinc-800/80',
+    badge:
+      'text-zinc-600 dark:text-zinc-400 bg-zinc-200/70 dark:bg-zinc-800/80',
   },
   MEDIUM: {
     label: 'Media',
     dot: 'bg-amber-500 dark:bg-amber-400',
-    badge: 'text-amber-700 dark:text-amber-300 bg-amber-500/15 dark:bg-amber-500/10',
+    badge:
+      'text-amber-700 dark:text-amber-300 bg-amber-500/15 dark:bg-amber-500/10',
   },
   HIGH: {
     label: 'Alta',
     dot: 'bg-rose-500 dark:bg-rose-400',
-    badge: 'text-rose-700 dark:text-rose-300 bg-rose-500/15 dark:bg-rose-500/10',
+    badge:
+      'text-rose-700 dark:text-rose-300 bg-rose-500/15 dark:bg-rose-500/10',
   },
 };
 
@@ -96,14 +113,20 @@ const EMPTY_FORM: {
   status: TaskStatus;
   priority: TaskPriority;
   folderId: string | null;
+  subtasks: Subtask[];
   dueDateStr: string;
+  alsoRemind: boolean;
+  remindChannel: ReminderChannel;
 } = {
   title: '',
   description: '',
   status: 'TODO',
   priority: 'MEDIUM',
   folderId: null,
+  subtasks: [],
   dueDateStr: '',
+  alsoRemind: false,
+  remindChannel: 'EMAIL',
 };
 
 function getQuickDatePreset(
@@ -129,11 +152,17 @@ export function TasksView({
   folders,
   tasks,
   readOnly = false,
+  telegramChatId,
+  openCreateToken = 0,
+  editTaskRequest = null,
+  onClearEditTaskRequest,
   onCreateFolder,
   onDeleteFolder,
   onCreate,
+  onCreateReminder,
   onUpdate,
   onDelete,
+  onDeleteBatch,
   onQuickReminder,
 }: TasksViewProps) {
   const [viewMode, setViewMode] = useState<'board' | 'list'>('board');
@@ -142,13 +171,23 @@ export function TasksView({
   );
   const [selectedFolder, setSelectedFolder] = useState<string>('ALL');
 
+  // Inline folder creation
   const [addingFolder, setAddingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [newFolderColor, setNewFolderColor] = useState<FolderColor>('emerald');
 
+  // Clear completed confirmation
+  const [confirmClearDone, setConfirmClearDone] = useState(false);
+
+  // Drag & Drop state
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<TaskStatus | null>(null);
+
+  // Composer modal
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
   const [saving, setSaving] = useState(false);
 
   const folderMap = useMemo(() => {
@@ -172,6 +211,55 @@ export function TasksView({
     });
   }, [tasks, priorityFilter, selectedFolder, folderMap]);
 
+  const openCreateModal = (defaultStatus: TaskStatus = 'TODO') => {
+    if (readOnly) return;
+    setEditingTask(null);
+    const defaultFolderId =
+      selectedFolder !== 'ALL' && selectedFolder !== 'UNASSIGNED'
+        ? selectedFolder
+        : null;
+    setForm({
+      ...EMPTY_FORM,
+      status: defaultStatus,
+      folderId: defaultFolderId,
+      remindChannel: telegramChatId ? 'BOTH' : 'EMAIL',
+    });
+    setNewSubtaskTitle('');
+    setModalOpen(true);
+  };
+
+  const openEditModal = (task: Task) => {
+    if (readOnly) return;
+    setEditingTask(task);
+    setForm({
+      title: task.title,
+      description: task.description,
+      status: task.status,
+      priority: task.priority,
+      folderId: task.folderId ?? null,
+      subtasks: task.subtasks.map((s) => ({ ...s })),
+      dueDateStr: dateToLocalDateTimeInput(task.dueDate),
+      alsoRemind: false,
+      remindChannel: telegramChatId ? 'BOTH' : 'EMAIL',
+    });
+    setNewSubtaskTitle('');
+    setModalOpen(true);
+  };
+
+  // External triggers (from Overview "Nueva tarea" or Command Palette)
+  useEffect(() => {
+    if (openCreateToken > 0 && !readOnly) {
+      openCreateModal('TODO');
+    }
+  }, [openCreateToken]);
+
+  useEffect(() => {
+    if (editTaskRequest && !readOnly) {
+      openEditModal(editTaskRequest);
+      onClearEditTaskRequest?.();
+    }
+  }, [editTaskRequest]);
+
   const handleCreateFolder = async (e: FormEvent) => {
     e.preventDefault();
     if (!newFolderName.trim()) return;
@@ -191,31 +279,25 @@ export function TasksView({
     await onDeleteFolder(folder.id);
   };
 
-  const openCreateModal = (defaultStatus: TaskStatus = 'TODO') => {
-    setEditingTask(null);
-    const defaultFolderId =
-      selectedFolder !== 'ALL' && selectedFolder !== 'UNASSIGNED'
-        ? selectedFolder
-        : null;
-    setForm({
-      ...EMPTY_FORM,
-      status: defaultStatus,
-      folderId: defaultFolderId,
-    });
-    setModalOpen(true);
+  const handleAddSubtaskDraft = () => {
+    const title = newSubtaskTitle.trim();
+    if (!title) return;
+    setForm((prev) => ({
+      ...prev,
+      subtasks: [
+        ...prev.subtasks,
+        { id: crypto.randomUUID(), title, done: false },
+      ],
+    }));
+    setNewSubtaskTitle('');
   };
 
-  const openEditModal = (task: Task) => {
-    setEditingTask(task);
-    setForm({
-      title: task.title,
-      description: task.description,
-      status: task.status,
-      priority: task.priority,
-      folderId: task.folderId ?? null,
-      dueDateStr: dateToLocalDateTimeInput(task.dueDate),
-    });
-    setModalOpen(true);
+  const handleToggleSubtaskInline = async (task: Task, subtaskId: string) => {
+    if (readOnly) return;
+    const next = task.subtasks.map((s) =>
+      s.id === subtaskId ? { ...s, done: !s.done } : s
+    );
+    await onUpdate(task.id, { subtasks: next });
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -223,19 +305,45 @@ export function TasksView({
     if (!form.title.trim()) return;
     setSaving(true);
     try {
+      const dueDate = localDateTimeInputToDate(form.dueDateStr);
+      const pendingSubtask = newSubtaskTitle.trim();
+      const subtasks = pendingSubtask
+        ? [
+            ...form.subtasks,
+            { id: crypto.randomUUID(), title: pendingSubtask, done: false },
+          ]
+        : form.subtasks;
+
       const payload: TaskInput = {
         title: form.title.trim(),
         description: form.description.trim(),
         status: form.status,
         priority: form.priority,
         folderId: form.folderId,
-        dueDate: localDateTimeInputToDate(form.dueDateStr),
+        subtasks,
+        dueDate,
       };
+
+      let taskId = editingTask?.id ?? '';
       if (editingTask) {
         await onUpdate(editingTask.id, payload);
       } else {
-        await onCreate(payload);
+        taskId = await onCreate(payload);
       }
+
+      if (form.alsoRemind && dueDate) {
+        await onCreateReminder({
+          targetId: taskId || undefined,
+          targetType: 'TASK',
+          title: payload.title,
+          message: payload.description,
+          triggerAt: dueDate,
+          status: 'PENDING',
+          channel: form.remindChannel,
+          recurrence: 'NONE',
+        });
+      }
+
       setModalOpen(false);
     } finally {
       setSaving(false);
@@ -246,6 +354,43 @@ export function TasksView({
     const order: TaskStatus[] = ['TODO', 'DOING', 'DONE'];
     const next = order[(order.indexOf(task.status) + 1) % order.length];
     void onUpdate(task.id, { status: next });
+  };
+
+  // Drag & Drop handlers
+  const handleDragStart = (e: DragEvent, taskId: string) => {
+    if (readOnly) return;
+    setDraggingId(taskId);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', taskId);
+  };
+
+  const handleDragOverColumn = (e: DragEvent, status: TaskStatus) => {
+    if (readOnly) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverCol !== status) setDragOverCol(status);
+  };
+
+  const handleDropOnColumn = (e: DragEvent, targetStatus: TaskStatus) => {
+    e.preventDefault();
+    const taskId = draggingId || e.dataTransfer.getData('text/plain');
+    setDraggingId(null);
+    setDragOverCol(null);
+    if (!taskId || readOnly) return;
+    const task = tasks.find((t) => t.id === taskId);
+    if (task && task.status !== targetStatus) {
+      void onUpdate(task.id, { status: targetStatus });
+    }
+  };
+
+  const handleClearCompleted = async () => {
+    const doneIds = filteredTasks
+      .filter((t) => t.status === 'DONE')
+      .map((t) => t.id);
+    setConfirmClearDone(false);
+    if (doneIds.length > 0) {
+      await onDeleteBatch(doneIds);
+    }
   };
 
   const activeTasksCount = (folderKey: string) =>
@@ -260,11 +405,20 @@ export function TasksView({
 
   const renderTaskCard = (task: Task) => {
     const folder = task.folderId ? folderMap.get(task.folderId) : undefined;
+    const doneSubs = task.subtasks.filter((s) => s.done).length;
 
     return (
       <div
         key={task.id}
-        className="group rounded-xl bg-zinc-50/80 dark:bg-zinc-950/90 border border-zinc-200/90 dark:border-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 p-3.5 transition"
+        draggable={!readOnly && viewMode === 'board'}
+        onDragStart={(e) => handleDragStart(e, task.id)}
+        onDragEnd={() => {
+          setDraggingId(null);
+          setDragOverCol(null);
+        }}
+        className={`group rounded-xl bg-zinc-50/80 dark:bg-zinc-950/90 border border-zinc-200/90 dark:border-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 p-3.5 transition ${
+          !readOnly && viewMode === 'board' ? 'cursor-grab active:cursor-grabbing' : ''
+        } ${draggingId === task.id ? 'opacity-45' : ''}`}
       >
         <div className="flex items-start gap-2.5">
           <button
@@ -298,6 +452,40 @@ export function TasksView({
                 {task.description}
               </p>
             )}
+
+            {/* Inline interactive subtasks */}
+            {task.subtasks.length > 0 && (
+              <div className="mt-2.5 space-y-1">
+                {task.subtasks.map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    disabled={readOnly}
+                    onClick={() => void handleToggleSubtaskInline(task, sub.id)}
+                    className="w-full flex items-center gap-2 text-left text-xs group/sub disabled:cursor-default"
+                  >
+                    <span
+                      className={`w-3.5 h-3.5 rounded flex items-center justify-center border flex-shrink-0 transition ${
+                        sub.done
+                          ? 'bg-emerald-500 border-emerald-500 text-white'
+                          : 'border-zinc-300 dark:border-zinc-700 group-hover/sub:border-zinc-500'
+                      }`}
+                    >
+                      {sub.done && <Check className="w-2.5 h-2.5" />}
+                    </span>
+                    <span
+                      className={`truncate ${
+                        sub.done
+                          ? 'line-through text-zinc-400 dark:text-zinc-500'
+                          : 'text-zinc-700 dark:text-zinc-300'
+                      }`}
+                    >
+                      {sub.title}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -318,6 +506,13 @@ export function TasksView({
                   className={`w-1.5 h-1.5 rounded-full ${getFolderDot(folder.color)}`}
                 />
                 {folder.name}
+              </span>
+            )}
+
+            {task.subtasks.length > 0 && (
+              <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
+                <ListChecks className="w-3 h-3" />
+                {doneSubs}/{task.subtasks.length}
               </span>
             )}
 
@@ -582,10 +777,21 @@ export function TasksView({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           {STATUS_COLUMNS.map((col) => {
             const colTasks = filteredTasks.filter((t) => t.status === col.key);
+            const isDropTarget = dragOverCol === col.key;
+
             return (
               <div
                 key={col.key}
-                className="rounded-2xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/80 p-3.5 flex flex-col min-h-[220px] shadow-sm dark:shadow-none"
+                onDragOver={(e) => handleDragOverColumn(e, col.key)}
+                onDragLeave={() => {
+                  if (dragOverCol === col.key) setDragOverCol(null);
+                }}
+                onDrop={(e) => handleDropOnColumn(e, col.key)}
+                className={`rounded-2xl bg-white dark:bg-[#111113] border p-3.5 flex flex-col min-h-[220px] shadow-sm dark:shadow-none transition ${
+                  isDropTarget
+                    ? 'border-zinc-500 dark:border-zinc-400 ring-2 ring-zinc-400/25'
+                    : 'border-zinc-200 dark:border-zinc-800/80'
+                }`}
               >
                 <div className="flex items-center justify-between mb-3 px-1">
                   <div className="flex items-center gap-2">
@@ -597,22 +803,54 @@ export function TasksView({
                       {colTasks.length}
                     </span>
                   </div>
-                  {!readOnly && (
-                    <button
-                      type="button"
-                      onClick={() => openCreateModal(col.key)}
-                      className="p-1 rounded-md text-zinc-400 dark:text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
-                      title={`Agregar en ${col.label}`}
-                    >
-                      <Plus className="w-4 h-4" />
-                    </button>
-                  )}
+
+                  <div className="flex items-center gap-1">
+                    {!readOnly && col.key === 'DONE' && colTasks.length > 0 && (
+                      confirmClearDone ? (
+                        <div className="inline-flex items-center gap-1 text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() => void handleClearCompleted()}
+                            className="px-2 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300 font-medium hover:bg-rose-500/25"
+                          >
+                            Borrar ({colTasks.length})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmClearDone(false)}
+                            className="px-1.5 py-0.5 rounded text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
+                          >
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmClearDone(true)}
+                          title="Limpiar completadas"
+                          className="text-[11px] px-2 py-0.5 rounded-md text-zinc-400 dark:text-zinc-500 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-500/10 transition"
+                        >
+                          Limpiar
+                        </button>
+                      )
+                    )}
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={() => openCreateModal(col.key)}
+                        className="p-1 rounded-md text-zinc-400 dark:text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                        title={`Agregar en ${col.label}`}
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="space-y-2 flex-1">
                   {colTasks.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 py-8 text-center text-xs text-zinc-400 dark:text-zinc-600">
-                      Sin tareas
+                      {isDropTarget ? 'Soltar aquí' : 'Sin tareas'}
                     </div>
                   ) : (
                     colTasks.map(renderTaskCard)
@@ -642,8 +880,8 @@ export function TasksView({
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <div className="w-full sm:max-w-[540px] rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#141417] border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800/80">
+          <div className="w-full sm:max-w-[560px] max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#141417] border border-zinc-200 dark:border-zinc-800 shadow-2xl">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800/80 sticky top-0 bg-white dark:bg-[#141417] z-10">
               <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                 {editingTask ? 'Editar tarea' : 'Nueva tarea'}
               </span>
@@ -668,14 +906,92 @@ export function TasksView({
                   className="w-full bg-transparent text-lg font-medium text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none"
                 />
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={form.description}
                   onChange={(e) =>
                     setForm({ ...form, description: e.target.value })
                   }
-                  placeholder="Agregar descripción, notas o checklist (Markdown)..."
+                  placeholder="Agregar descripción o notas..."
                   className="w-full bg-transparent text-sm text-zinc-700 dark:text-zinc-300 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none resize-none leading-relaxed"
                 />
+
+                {/* Subtasks editor */}
+                <div className="pt-2 space-y-1.5">
+                  {form.subtasks.map((sub) => (
+                    <div
+                      key={sub.id}
+                      className="flex items-center gap-2 text-xs"
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            subtasks: prev.subtasks.map((s) =>
+                              s.id === sub.id ? { ...s, done: !s.done } : s
+                            ),
+                          }))
+                        }
+                        className={`w-4 h-4 rounded flex items-center justify-center border flex-shrink-0 transition ${
+                          sub.done
+                            ? 'bg-emerald-500 border-emerald-500 text-white'
+                            : 'border-zinc-300 dark:border-zinc-700'
+                        }`}
+                      >
+                        {sub.done && <Check className="w-2.5 h-2.5" />}
+                      </button>
+                      <span
+                        className={`flex-1 truncate ${
+                          sub.done
+                            ? 'line-through text-zinc-400'
+                            : 'text-zinc-700 dark:text-zinc-300'
+                        }`}
+                      >
+                        {sub.title}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            subtasks: prev.subtasks.filter(
+                              (s) => s.id !== sub.id
+                            ),
+                          }))
+                        }
+                        className="p-0.5 text-zinc-400 hover:text-rose-500"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <ListChecks className="w-3.5 h-3.5 text-zinc-400 flex-shrink-0" />
+                    <input
+                      type="text"
+                      value={newSubtaskTitle}
+                      onChange={(e) => setNewSubtaskTitle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddSubtaskDraft();
+                        }
+                      }}
+                      placeholder="Agregar subtarea (Enter)..."
+                      className="flex-1 bg-transparent text-xs text-zinc-800 dark:text-zinc-200 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none"
+                    />
+                    {newSubtaskTitle.trim() && (
+                      <button
+                        type="button"
+                        onClick={handleAddSubtaskDraft}
+                        className="text-[11px] font-medium px-2 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200"
+                      >
+                        Añadir
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
 
               <div className="px-5 py-4 bg-zinc-50 dark:bg-zinc-950/50 border-t border-zinc-200 dark:border-zinc-800/80 space-y-4">
@@ -780,8 +1096,9 @@ export function TasksView({
                   </div>
                 </div>
 
-                <div>
-                  <div className="flex items-center justify-between mb-2">
+                {/* Date + integrated Reminder toggle */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
                     <span className="text-[11px] font-medium text-zinc-500">
                       Fecha límite
                     </span>
@@ -818,6 +1135,59 @@ export function TasksView({
                     }
                     className="w-full rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800/90 px-3 py-2 text-xs sm:text-sm text-zinc-900 dark:text-zinc-200 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 transition"
                   />
+
+                  {form.dueDateStr && (
+                    <div className="rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800/90 px-3 py-2.5 space-y-2.5">
+                      <label className="flex items-center justify-between gap-2 cursor-pointer">
+                        <span className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                          <Bell className="w-3.5 h-3.5 text-zinc-500" />
+                          Crear recordatorio automático para esta fecha
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={form.alsoRemind}
+                          onChange={(e) =>
+                            setForm({ ...form, alsoRemind: e.target.checked })
+                          }
+                          className="w-4 h-4 rounded accent-zinc-900 dark:accent-zinc-100"
+                        />
+                      </label>
+
+                      {form.alsoRemind && (
+                        <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-zinc-100 dark:bg-zinc-900">
+                          {(
+                            [
+                              ['EMAIL', 'Email'],
+                              ['TELEGRAM', 'Telegram'],
+                              ['BOTH', 'Ambos'],
+                            ] as const
+                          ).map(([ch, label]) => (
+                            <button
+                              key={ch}
+                              type="button"
+                              onClick={() =>
+                                setForm({ ...form, remindChannel: ch })
+                              }
+                              className={`inline-flex items-center justify-center gap-1 py-1 rounded-md text-[11px] font-medium transition ${
+                                form.remindChannel === ch
+                                  ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100'
+                                  : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+                              }`}
+                            >
+                              {ch === 'EMAIL' && (
+                                <Mail className="w-3 h-3" />
+                              )}
+                              {ch === 'TELEGRAM' && (
+                                <Send className="w-3 h-3" />
+                              )}
+                              {ch === 'BOTH' && <Bell className="w-3 h-3" />}
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 

@@ -39,6 +39,9 @@ interface RemindersViewProps {
   userEmail: string | null;
   telegramChatId: string;
   readOnly?: boolean;
+  openCreateToken?: number;
+  editReminderRequest?: Reminder | null;
+  onClearEditReminderRequest?: () => void;
   onOpenTelegramSettings: () => void;
   preset: ReminderPreset | null;
   onClearPreset: () => void;
@@ -93,6 +96,9 @@ export function RemindersView({
   userEmail,
   telegramChatId,
   readOnly = false,
+  openCreateToken = 0,
+  editReminderRequest = null,
+  onClearEditReminderRequest,
   onOpenTelegramSettings,
   preset,
   onClearPreset,
@@ -137,11 +143,12 @@ export function RemindersView({
   }, [reminders, filter]);
 
   const openCreateModal = () => {
+    if (readOnly) return;
     setEditing(null);
     setTitle('');
     setMessage('');
     setTriggerStr(getQuickTrigger('in1h'));
-    setChannel('EMAIL');
+    setChannel(telegramChatId ? 'BOTH' : 'EMAIL');
     setRecurrence('NONE');
     setTargetType('STANDALONE');
     setTargetId(undefined);
@@ -149,6 +156,7 @@ export function RemindersView({
   };
 
   const openEditModal = (rem: Reminder) => {
+    if (readOnly) return;
     setEditing(rem);
     setTitle(rem.title);
     setMessage(rem.message);
@@ -158,6 +166,36 @@ export function RemindersView({
     setTargetType(rem.targetType);
     setTargetId(rem.targetId);
     setModalOpen(true);
+  };
+
+  useEffect(() => {
+    if (openCreateToken > 0 && !readOnly) {
+      openCreateModal();
+    }
+  }, [openCreateToken]);
+
+  useEffect(() => {
+    if (editReminderRequest && !readOnly) {
+      openEditModal(editReminderRequest);
+      onClearEditReminderRequest?.();
+    }
+  }, [editReminderRequest]);
+
+  const handleSnooze = async (rem: Reminder, mode: '1h' | 'tomorrow9') => {
+    if (readOnly) return;
+    const next = new Date();
+    if (mode === '1h') {
+      const base =
+        rem.triggerAt.getTime() > Date.now() ? rem.triggerAt : next;
+      next.setTime(base.getTime() + 60 * 60 * 1000);
+    } else {
+      next.setDate(next.getDate() + 1);
+      next.setHours(9, 0, 0, 0);
+    }
+    await onUpdate(rem.id, {
+      triggerAt: next,
+      status: 'PENDING',
+    });
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -318,7 +356,7 @@ export function RemindersView({
                 </div>
               </div>
 
-              <div className="pt-2.5 border-t border-zinc-200 dark:border-zinc-800/80 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
+              <div className="pt-2.5 border-t border-zinc-200 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
                 <span
                   title={`UTC: ${rem.triggerAt.toISOString()}`}
                   className="inline-flex items-center gap-1.5 text-zinc-800 dark:text-zinc-200 font-medium"
@@ -327,17 +365,40 @@ export function RemindersView({
                   {formatLocalDateTime(rem.triggerAt)}
                 </span>
 
-                <span className="inline-flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400">
-                  {(rem.channel === 'EMAIL' || rem.channel === 'BOTH') && (
-                    <Mail className="w-3.5 h-3.5" />
+                <div className="flex items-center gap-2">
+                  {!readOnly && (
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => void handleSnooze(rem, '1h')}
+                        title="Posponer 1 hora"
+                        className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 transition"
+                      >
+                        +1h
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleSnooze(rem, 'tomorrow9')}
+                        title="Posponer a mañana 9:00"
+                        className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 transition"
+                      >
+                        Mañana
+                      </button>
+                    </div>
                   )}
-                  {(rem.channel === 'TELEGRAM' || rem.channel === 'BOTH') && (
-                    <Send className="w-3.5 h-3.5" />
-                  )}
-                  <span>
-                    {CHANNEL_OPTIONS.find((c) => c.key === rem.channel)?.label}
+
+                  <span className="inline-flex items-center gap-1 text-zinc-500 dark:text-zinc-400">
+                    {(rem.channel === 'EMAIL' || rem.channel === 'BOTH') && (
+                      <Mail className="w-3.5 h-3.5" />
+                    )}
+                    {(rem.channel === 'TELEGRAM' || rem.channel === 'BOTH') && (
+                      <Send className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {CHANNEL_OPTIONS.find((c) => c.key === rem.channel)?.label}
+                    </span>
                   </span>
-                </span>
+                </div>
               </div>
             </div>
           ))}

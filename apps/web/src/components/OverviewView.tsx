@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import {
   Bell,
   Calendar as CalendarIcon,
   CheckCircle2,
   Clock,
+  CornerDownLeft,
   EyeOff,
   FileText,
+  ListChecks,
   Pin,
   Plus,
 } from 'lucide-react';
@@ -21,6 +23,7 @@ import type {
   Reminder,
   Task,
   TaskFolder,
+  TaskInput,
 } from '../types';
 
 interface OverviewViewProps {
@@ -30,6 +33,9 @@ interface OverviewViewProps {
   reminders: Reminder[];
   readOnly?: boolean;
   onNavigate: (section: NavSection) => void;
+  onQuickCreateTask: (input: TaskInput) => Promise<string>;
+  onOpenNewTaskModal: () => void;
+  onOpenNewReminderModal: () => void;
   onToggleTaskDone: (task: Task) => void;
 }
 
@@ -62,10 +68,16 @@ export function OverviewView({
   reminders,
   readOnly = false,
   onNavigate,
+  onQuickCreateTask,
+  onOpenNewTaskModal,
+  onOpenNewReminderModal,
   onToggleTaskDone,
 }: OverviewViewProps) {
   const [hiddenFolderIds, setHiddenFolderIds] =
     useState<string[]>(loadHiddenFolders);
+  const [quickTitle, setQuickTitle] = useState('');
+  const [quickFolderId, setQuickFolderId] = useState<string | null>(null);
+  const [quickSaving, setQuickSaving] = useState(false);
 
   const folderMap = useMemo(() => {
     const map = new Map<string, TaskFolder>();
@@ -88,6 +100,29 @@ export function OverviewView({
   const showAllFolders = () => {
     setHiddenFolderIds([]);
     localStorage.setItem(HIDDEN_FOLDERS_KEY, JSON.stringify([]));
+  };
+
+  const handleQuickAdd = async (e: FormEvent) => {
+    e.preventDefault();
+    const title = quickTitle.trim();
+    if (!title || readOnly || quickSaving) return;
+    setQuickSaving(true);
+    try {
+      const validFolderId =
+        quickFolderId && folderMap.has(quickFolderId) ? quickFolderId : null;
+      await onQuickCreateTask({
+        title,
+        description: '',
+        status: 'TODO',
+        priority: 'MEDIUM',
+        folderId: validFolderId,
+        subtasks: [],
+        dueDate: null,
+      });
+      setQuickTitle('');
+    } finally {
+      setQuickSaving(false);
+    }
   };
 
   const today = new Date();
@@ -126,6 +161,8 @@ export function OverviewView({
     month: 'long',
   }).format(today);
 
+  const visibleFolders = folders.filter((f) => !hiddenSet.has(f.id));
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -141,7 +178,7 @@ export function OverviewView({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => onNavigate('tasks')}
+              onClick={onOpenNewTaskModal}
               className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
             >
               <Plus className="w-4 h-4" />
@@ -149,7 +186,7 @@ export function OverviewView({
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('reminders')}
+              onClick={onOpenNewReminderModal}
               className="inline-flex items-center gap-1.5 rounded-lg bg-white dark:bg-[#111113] hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 font-medium text-xs sm:text-sm px-3.5 py-2 transition shadow-sm dark:shadow-none"
             >
               <Bell className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
@@ -246,6 +283,57 @@ export function OverviewView({
             </button>
           </div>
 
+          {/* 1-line Quick Task Capture */}
+          {!readOnly && (
+            <form onSubmit={handleQuickAdd} className="mb-3.5">
+              <div className="flex items-center gap-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 focus-within:border-zinc-400 dark:focus-within:border-zinc-600 px-3 py-2 transition">
+                <Plus className="w-4 h-4 text-zinc-400 dark:text-zinc-500 flex-shrink-0" />
+                <input
+                  type="text"
+                  value={quickTitle}
+                  onChange={(e) => setQuickTitle(e.target.value)}
+                  placeholder="Agregar tarea rápida y apretar Enter..."
+                  className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none"
+                />
+                {visibleFolders.length > 0 && (
+                  <div className="hidden sm:flex items-center gap-1 flex-shrink-0">
+                    {visibleFolders.slice(0, 4).map((f) => {
+                      const active = quickFolderId === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() =>
+                            setQuickFolderId(active ? null : f.id)
+                          }
+                          title={`Asignar a ${f.name}`}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium border transition ${
+                            active
+                              ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 border-zinc-900 dark:border-zinc-700'
+                              : 'bg-white dark:bg-zinc-900 text-zinc-500 border-zinc-200 dark:border-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${FOLDER_DOT[f.color]}`}
+                          />
+                          {f.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={!quickTitle.trim() || quickSaving}
+                  title="Guardar tarea"
+                  className="p-1 rounded-md text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 disabled:opacity-30 transition"
+                >
+                  <CornerDownLeft className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </form>
+          )}
+
           {folders.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 mb-4 pb-3 border-b border-zinc-200 dark:border-zinc-800/70">
               {folders.map((folder) => {
@@ -302,6 +390,7 @@ export function OverviewView({
                 const folder = task.folderId
                   ? folderMap.get(task.folderId)
                   : undefined;
+                const doneSubtasks = task.subtasks.filter((s) => s.done).length;
 
                 return (
                   <div
@@ -329,7 +418,7 @@ export function OverviewView({
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 mt-0.5 text-[11px] text-zinc-500">
+                      <div className="flex items-center gap-2 mt-0.5 text-[11px] text-zinc-500 flex-wrap">
                         <span
                           className={
                             task.priority === 'HIGH'
@@ -343,6 +432,15 @@ export function OverviewView({
                         </span>
                         <span>·</span>
                         <span>{task.status}</span>
+                        {task.subtasks.length > 0 && (
+                          <>
+                            <span>·</span>
+                            <span className="inline-flex items-center gap-1">
+                              <ListChecks className="w-3 h-3" />
+                              {doneSubtasks}/{task.subtasks.length}
+                            </span>
+                          </>
+                        )}
                         {task.dueDate && (
                           <>
                             <span>·</span>

@@ -20,6 +20,12 @@ export type TaskFolderInput = {
   color: FolderColor;
 };
 
+export interface Subtask {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
 export interface Task {
   id: string;
   title: string;
@@ -27,6 +33,7 @@ export interface Task {
   status: TaskStatus;
   priority: TaskPriority;
   folderId: string | null;
+  subtasks: Subtask[];
   dueDate: Date | null; // Stored as UTC Timestamp in Firestore, represented as Date in JS
   createdAt: Date;
   updatedAt: Date;
@@ -38,6 +45,7 @@ export type TaskInput = {
   status: TaskStatus;
   priority: TaskPriority;
   folderId?: string | null;
+  subtasks?: Subtask[];
   dueDate: Date | null;
 };
 

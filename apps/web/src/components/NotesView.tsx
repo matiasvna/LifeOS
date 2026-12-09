@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BellPlus,
+  Check,
   Eye,
   FileEdit,
   Pin,
@@ -16,6 +17,9 @@ import type { Note, NoteInput } from '../types';
 interface NotesViewProps {
   notes: Note[];
   readOnly?: boolean;
+  selectNoteId?: string | null;
+  onClearSelectNoteId?: () => void;
+  openCreateToken?: number;
   onCreate: (input: NoteInput) => Promise<string>;
   onUpdate: (id: string, patch: Partial<NoteInput>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -29,6 +33,9 @@ interface NotesViewProps {
 export function NotesView({
   notes,
   readOnly = false,
+  selectNoteId = null,
+  onClearSelectNoteId,
+  openCreateToken = 0,
   onCreate,
   onUpdate,
   onDelete,
@@ -44,6 +51,17 @@ export function NotesView({
   const [titleDraft, setTitleDraft] = useState('');
   const [contentDraft, setContentDraft] = useState('');
   const [tagsDraft, setTagsDraft] = useState('');
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>(
+    'idle'
+  );
+
+  // Track last saved snapshot to avoid redundant writes
+  const lastSavedRef = useRef<{
+    id: string;
+    title: string;
+    content: string;
+    tags: string;
+  } | null>(null);
 
   const allTags = useMemo(() => {
     const set = new Set<string>();
@@ -75,6 +93,13 @@ export function NotesView({
   );
 
   useEffect(() => {
+    if (selectNoteId) {
+      setSelectedId(selectNoteId);
+      onClearSelectNoteId?.();
+    }
+  }, [selectNoteId]);
+
+  useEffect(() => {
     if (!selectedId && filteredNotes.length > 0) {
       setSelectedId(filteredNotes[0].id);
     }
@@ -82,35 +107,78 @@ export function NotesView({
 
   useEffect(() => {
     if (activeNote) {
+      const tagsStr = activeNote.tags.join(', ');
       setTitleDraft(activeNote.title);
       setContentDraft(activeNote.content);
-      setTagsDraft(activeNote.tags.join(', '));
+      setTagsDraft(tagsStr);
+      lastSavedRef.current = {
+        id: activeNote.id,
+        title: activeNote.title,
+        content: activeNote.content,
+        tags: tagsStr,
+      };
+      setSaveState('idle');
     }
   }, [activeNote?.id]);
 
+  // Debounced auto-save (~650ms after typing)
+  useEffect(() => {
+    if (readOnly || !activeNote) return;
+    const prev = lastSavedRef.current;
+    if (
+      prev &&
+      prev.id === activeNote.id &&
+      prev.title === titleDraft &&
+      prev.content === contentDraft &&
+      prev.tags === tagsDraft
+    ) {
+      return;
+    }
+
+    setSaveState('saving');
+    const noteId = activeNote.id;
+    const timer = window.setTimeout(async () => {
+      const parsedTags = tagsDraft
+        .split(',')
+        .map((t) => t.trim().toLowerCase())
+        .filter(Boolean);
+      const cleanTitle = titleDraft.trim() || 'Sin título';
+      await onUpdate(noteId, {
+        title: cleanTitle,
+        content: contentDraft,
+        tags: Array.from(new Set(parsedTags)),
+      });
+      lastSavedRef.current = {
+        id: noteId,
+        title: titleDraft,
+        content: contentDraft,
+        tags: tagsDraft,
+      };
+      setSaveState('saved');
+    }, 650);
+
+    return () => window.clearTimeout(timer);
+  }, [titleDraft, contentDraft, tagsDraft, activeNote?.id, readOnly]);
+
   const handleCreateNote = async () => {
+    if (readOnly) return;
     const id = await onCreate({
       title: 'Nueva nota',
       content: '# Título\n\nEscribí tus ideas en **Markdown**...',
       tags: [],
       pinned: false,
     });
-    setSelectedId(id);
-    setPreviewMode(false);
+    if (id) {
+      setSelectedId(id);
+      setPreviewMode(false);
+    }
   };
 
-  const handleSaveDraft = async () => {
-    if (!activeNote) return;
-    const parsedTags = tagsDraft
-      .split(',')
-      .map((t) => t.trim().toLowerCase())
-      .filter(Boolean);
-    await onUpdate(activeNote.id, {
-      title: titleDraft.trim() || 'Sin título',
-      content: contentDraft,
-      tags: Array.from(new Set(parsedTags)),
-    });
-  };
+  useEffect(() => {
+    if (openCreateToken > 0 && !readOnly) {
+      void handleCreateNote();
+    }
+  }, [openCreateToken]);
 
   const handleDeleteNote = async (id: string) => {
     await onDelete(id);
@@ -128,14 +196,14 @@ export function NotesView({
             Notas
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
-            Editor Markdown con etiquetas y fijado
+            Editor Markdown con auto-guardado y etiquetas
           </p>
         </div>
 
         {!readOnly && (
           <button
             type="button"
-            onClick={handleCreateNote}
+            onClick={() => void handleCreateNote()}
             className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950 font-medium text-xs sm:text-sm px-3.5 py-2 transition"
           >
             <Plus className="w-4 h-4" />
@@ -163,11 +231,10 @@ export function NotesView({
               <button
                 type="button"
                 onClick={() => setSelectedTag(null)}
-                className={`text-[11px] px-2.5 py-1 rounded-md border transition ${
-                  selectedTag === null
-                    ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 border-zinc-900 dark:border-zinc-700'
-                    : 'bg-transparent text-zinc-500 border-zinc-200 dark:border-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
-                }`}
+                className={`text-[11px] px-2.5 py-1 rounded-md border transition ${selectedTag === null
+                  ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 border-zinc-900 dark:border-zinc-700'
+                  : 'bg-transparent text-zinc-500 border-zinc-200 dark:border-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
+                  }`}
               >
                 Todas
               </button>
@@ -178,11 +245,10 @@ export function NotesView({
                   onClick={() =>
                     setSelectedTag(selectedTag === tag ? null : tag)
                   }
-                  className={`text-[11px] px-2.5 py-1 rounded-md border transition ${
-                    selectedTag === tag
-                      ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 border-zinc-900 dark:border-zinc-700'
-                      : 'bg-transparent text-zinc-500 border-zinc-200 dark:border-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
-                  }`}
+                  className={`text-[11px] px-2.5 py-1 rounded-md border transition ${selectedTag === tag
+                    ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 border-zinc-900 dark:border-zinc-700'
+                    : 'bg-transparent text-zinc-500 border-zinc-200 dark:border-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    }`}
                 >
                   #{tag}
                 </button>
@@ -201,11 +267,10 @@ export function NotesView({
                   key={note.id}
                   type="button"
                   onClick={() => setSelectedId(note.id)}
-                  className={`w-full text-left rounded-xl p-3 border transition ${
-                    selectedId === note.id
-                      ? 'bg-zinc-100 dark:bg-zinc-800/80 border-zinc-300 dark:border-zinc-700'
-                      : 'bg-zinc-50/70 dark:bg-zinc-950/80 border-zinc-200/70 dark:border-zinc-800/60 hover:border-zinc-300 dark:hover:border-zinc-700'
-                  }`}
+                  className={`w-full text-left rounded-xl p-3 border transition ${selectedId === note.id
+                    ? 'bg-zinc-100 dark:bg-zinc-800/80 border-zinc-300 dark:border-zinc-700'
+                    : 'bg-zinc-50/70 dark:bg-zinc-950/80 border-zinc-200/70 dark:border-zinc-800/60 hover:border-zinc-300 dark:hover:border-zinc-700'
+                    }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate">
@@ -245,20 +310,29 @@ export function NotesView({
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-200 dark:border-zinc-800/80">
-                <span className="text-[11px] text-zinc-500">
-                  Editada: {formatLocalDateTime(activeNote.updatedAt)}
-                </span>
+                <div className="flex items-center gap-2 text-[11px] text-zinc-500">
+                  <span>Editada: {formatLocalDateTime(activeNote.updatedAt)}</span>
+                  {!readOnly && saveState === 'saving' && (
+                    <span className="text-zinc-400 animate-pulse">
+                      · Guardando…
+                    </span>
+                  )}
+                  {!readOnly && saveState === 'saved' && (
+                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                      · <Check className="w-3 h-3" /> Guardado
+                    </span>
+                  )}
+                </div>
 
                 {!readOnly && (
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setPreviewMode((v) => !v)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
-                        previewMode
-                          ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 border-zinc-900 dark:border-zinc-700'
-                          : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${previewMode
+                        ? 'bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-100 border-zinc-900 dark:border-zinc-700'
+                        : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100'
+                        }`}
                     >
                       {previewMode ? (
                         <>
@@ -279,11 +353,10 @@ export function NotesView({
                         })
                       }
                       title={activeNote.pinned ? 'Desfijar' : 'Fijar'}
-                      className={`p-1.5 rounded-lg border transition ${
-                        activeNote.pinned
-                          ? 'bg-amber-500/15 dark:bg-amber-500/10 text-amber-600 dark:text-amber-300 border-amber-500/30 dark:border-amber-500/25'
-                          : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100'
-                      }`}
+                      className={`p-1.5 rounded-lg border transition ${activeNote.pinned
+                        ? 'bg-amber-500/15 dark:bg-amber-500/10 text-amber-600 dark:text-amber-300 border-amber-500/30 dark:border-amber-500/25'
+                        : 'bg-zinc-50 dark:bg-zinc-950 text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100'
+                        }`}
                     >
                       <Pin className="w-4 h-4" />
                     </button>
@@ -321,7 +394,6 @@ export function NotesView({
                   readOnly={readOnly}
                   value={titleDraft}
                   onChange={(e) => setTitleDraft(e.target.value)}
-                  onBlur={() => !readOnly && void handleSaveDraft()}
                   placeholder="Título de la nota..."
                   className="w-full bg-transparent text-lg sm:text-xl font-semibold text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none"
                 />
@@ -333,7 +405,6 @@ export function NotesView({
                     readOnly={readOnly}
                     value={tagsDraft}
                     onChange={(e) => setTagsDraft(e.target.value)}
-                    onBlur={() => !readOnly && void handleSaveDraft()}
                     placeholder="Etiquetas separadas por coma..."
                     className="w-full bg-transparent text-xs text-zinc-600 dark:text-zinc-300 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none"
                   />
@@ -341,7 +412,7 @@ export function NotesView({
 
                 {previewMode || readOnly ? (
                   <div
-                    className="markdown-body flex-1 rounded-xl bg-zinc-50/80 dark:bg-zinc-950/80 border border-zinc-200 dark:border-zinc-800/80 p-4 overflow-y-auto min-h-[280px]"
+                    className="markdown-body flex-1 rounded-xl bg-zinc-50/80 dark:bg-zinc-950/80 border border-zinc-200 dark:border-zinc-800/80 p-4 overflow-y-auto min-h-[300px]"
                     dangerouslySetInnerHTML={{
                       __html: renderMarkdown(contentDraft),
                     }}
@@ -350,22 +421,9 @@ export function NotesView({
                   <textarea
                     value={contentDraft}
                     onChange={(e) => setContentDraft(e.target.value)}
-                    onBlur={handleSaveDraft}
-                    placeholder="Escribí en Markdown..."
-                    className="flex-1 w-full min-h-[280px] rounded-xl bg-zinc-50/80 dark:bg-zinc-950/80 border border-zinc-200 dark:border-zinc-800/80 p-4 text-sm text-zinc-800 dark:text-zinc-200 font-mono leading-relaxed placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600 resize-none"
+                    placeholder="Escribí en Markdown... (se guarda automáticamente)"
+                    className="flex-1 w-full min-h-[300px] rounded-xl bg-zinc-50/80 dark:bg-zinc-950/80 border border-zinc-200 dark:border-zinc-800/80 p-4 text-sm text-zinc-800 dark:text-zinc-200 font-mono leading-relaxed placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600 resize-none"
                   />
-                )}
-
-                {!readOnly && (
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      onClick={handleSaveDraft}
-                      className="rounded-lg bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 dark:hover:bg-zinc-700 text-xs font-medium text-white dark:text-zinc-100 px-3.5 py-2 transition"
-                    >
-                      Guardar cambios
-                    </button>
-                  </div>
                 )}
               </div>
             </>
