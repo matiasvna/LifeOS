@@ -5,6 +5,7 @@ import type {
   ReminderRecurrence,
   ReminderStatus,
   ReminderTargetType,
+  ScheduledQuoteSlot,
 } from './types';
 
 interface FirestoreValue {
@@ -14,6 +15,9 @@ interface FirestoreValue {
   integerValue?: string;
   arrayValue?: {
     values?: FirestoreValue[];
+  };
+  mapValue?: {
+    fields?: Record<string, FirestoreValue>;
   };
 }
 
@@ -219,6 +223,17 @@ function parseQuoteSubscription(
       ?.map((v) => v.stringValue)
       .filter((v): v is string => Boolean(v)) ?? [];
 
+  const remainingSends: ScheduledQuoteSlot[] =
+    fields.remainingSends?.arrayValue?.values
+      ?.map((v) => {
+        const mf = v.mapValue?.fields;
+        const sendAt = mf?.sendAt?.timestampValue ?? mf?.sendAt?.stringValue;
+        const characterId = mf?.characterId?.stringValue;
+        if (!sendAt || !characterId) return null;
+        return { sendAt, characterId };
+      })
+      .filter((item): item is ScheduledQuoteSlot => item !== null) ?? [];
+
   const parsedOffset = Number(fields.utcOffsetMinutes?.integerValue ?? '-180');
 
   return {
@@ -230,6 +245,8 @@ function parseQuoteSubscription(
     telegramChatId: fields.telegramChatId?.stringValue ?? '',
     utcOffsetMinutes: Number.isFinite(parsedOffset) ? parsedOffset : -180,
     nextSendAt: fields.nextSendAt?.timestampValue ?? new Date().toISOString(),
+    nextCharacterId: fields.nextCharacterId?.stringValue,
+    remainingSends,
     lastQuoteId: fields.lastQuoteId?.stringValue,
   };
 }
@@ -308,13 +325,34 @@ export async function patchQuoteSubscription(
   documentPath: string,
   updates: {
     nextSendAt: string;
+    nextCharacterId: string;
+    remainingSends: ScheduledQuoteSlot[];
     lastQuoteId: string;
     lastSentAt: string;
   }
 ): Promise<void> {
-  const fieldPaths = ['nextSendAt', 'lastQuoteId', 'lastSentAt'];
+  const fieldPaths = [
+    'nextSendAt',
+    'nextCharacterId',
+    'remainingSends',
+    'lastQuoteId',
+    'lastSentAt',
+  ];
   const fields: Record<string, FirestoreValue> = {
     nextSendAt: { timestampValue: updates.nextSendAt },
+    nextCharacterId: { stringValue: updates.nextCharacterId },
+    remainingSends: {
+      arrayValue: {
+        values: updates.remainingSends.map((slot) => ({
+          mapValue: {
+            fields: {
+              sendAt: { timestampValue: slot.sendAt },
+              characterId: { stringValue: slot.characterId },
+            },
+          },
+        })),
+      },
+    },
     lastQuoteId: { stringValue: updates.lastQuoteId },
     lastSentAt: { timestampValue: updates.lastSentAt },
   };

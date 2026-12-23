@@ -8,7 +8,7 @@ import {
 } from './firestore';
 import { dispatchReminder } from './notifiers';
 import {
-  computeNextDailyQuoteUtc,
+  buildTomorrowQuoteSchedule,
   pickRandomQuote,
   sendDailyQuoteViaTelegram,
 } from './quotes';
@@ -108,15 +108,42 @@ export async function processDueReminders(env: Env): Promise<ProcessSummary> {
     for (const sub of dueQuotes) {
       if (!sub.telegramChatId || sub.characters.length === 0) continue;
 
-      const picked = pickRandomQuote(sub.characters, sub.lastQuoteId);
+      const picked = pickRandomQuote(
+        sub.characters,
+        sub.nextCharacterId,
+        sub.lastQuoteId
+      );
       if (!picked) continue;
 
-      const nextSendAt = computeNextDailyQuoteUtc(sub.utcOffsetMinutes, now);
+      // Advance to the next queued slot today, or generate a fresh 3-slot schedule for tomorrow
+      const futureSlots = sub.remainingSends
+        .filter((s) => new Date(s.sendAt).getTime() > now.getTime())
+        .sort(
+          (a, b) =>
+            new Date(a.sendAt).getTime() - new Date(b.sendAt).getTime()
+        );
+
+      let nextSlot = futureSlots[0];
+      let nextRemaining = futureSlots.slice(1);
+
+      if (!nextSlot) {
+        const tomorrowSlots = buildTomorrowQuoteSchedule(
+          sub.characters,
+          sub.utcOffsetMinutes,
+          now
+        );
+        nextSlot = tomorrowSlots[0];
+        nextRemaining = tomorrowSlots.slice(1);
+      }
+
+      if (!nextSlot) continue;
 
       try {
         // Idempotent PATCH first so it never sends twice
         await patchQuoteSubscription(accessToken, sub.documentPath, {
-          nextSendAt,
+          nextSendAt: nextSlot.sendAt,
+          nextCharacterId: nextSlot.characterId,
+          remainingSends: nextRemaining,
           lastQuoteId: picked.quote.id,
           lastSentAt: nowIsoUtc,
         });

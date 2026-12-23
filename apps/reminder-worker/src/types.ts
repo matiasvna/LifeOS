@@ -42,6 +42,11 @@ export interface ReminderDocument {
   createdAt?: string;
 }
 
+export interface ScheduledQuoteSlot {
+  sendAt: string; // ISO 8601 UTC
+  characterId: string;
+}
+
 export interface QuoteSubscriptionDocument {
   id: string;
   documentPath: string;
@@ -51,6 +56,8 @@ export interface QuoteSubscriptionDocument {
   telegramChatId: string;
   utcOffsetMinutes: number; // e.g. -180 for UTC-3
   nextSendAt: string; // ISO 8601 UTC
+  nextCharacterId?: string;
+  remainingSends: ScheduledQuoteSlot[];
   lastQuoteId?: string;
 }
 

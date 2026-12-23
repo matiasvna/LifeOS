@@ -22,6 +22,7 @@ import type {
   QuoteSubscription,
   Reminder,
   ReminderInput,
+  ScheduledQuoteSlot,
   Subtask,
   Task,
   TaskFolder,
@@ -204,6 +205,7 @@ export function useLifeOSData(
         telegramChatId: '',
         utcOffsetMinutes: -new Date().getTimezoneOffset(),
         nextSendAt: null,
+        remainingSends: [],
       });
       setSyncError(null);
       setLoading(false);
@@ -324,6 +326,23 @@ export function useLifeOSData(
       (snap) => {
         if (snap.exists()) {
           const data = snap.data();
+          const remainingSends: ScheduledQuoteSlot[] = Array.isArray(
+            data.remainingSends
+          )
+            ? data.remainingSends
+                .map((item: Record<string, unknown>) => {
+                  const sendAt = toDate(item.sendAt);
+                  const characterId = item.characterId
+                    ? String(item.characterId)
+                    : '';
+                  if (!sendAt || !characterId) return null;
+                  return { sendAt, characterId };
+                })
+                .filter(
+                  (slot): slot is ScheduledQuoteSlot => slot !== null
+                )
+            : [];
+
           setQuoteSubscription({
             enabled: Boolean(data.enabled),
             characters: Array.isArray(data.characters)
@@ -337,6 +356,10 @@ export function useLifeOSData(
                 ? data.utcOffsetMinutes
                 : -new Date().getTimezoneOffset(),
             nextSendAt: toDate(data.nextSendAt),
+            nextCharacterId: data.nextCharacterId
+              ? String(data.nextCharacterId)
+              : undefined,
+            remainingSends,
             lastQuoteId: data.lastQuoteId ? String(data.lastQuoteId) : undefined,
             lastSentAt: toDate(data.lastSentAt),
           });
@@ -532,6 +555,8 @@ export function useLifeOSData(
     enabled: boolean;
     characters: string[];
     nextSendAt?: Date | null;
+    nextCharacterId?: string;
+    remainingSends?: ScheduledQuoteSlot[];
   }) => {
     if (demoMode || !db || !uid) return;
     const utcOffsetMinutes = -new Date().getTimezoneOffset();
@@ -539,7 +564,8 @@ export function useLifeOSData(
 
     const payload: Record<string, unknown> = {
       userId: uid,
-      enabled: patch.enabled && Boolean(telegramChatId) && patch.characters.length > 0,
+      enabled:
+        patch.enabled && Boolean(telegramChatId) && patch.characters.length > 0,
       characters: patch.characters,
       telegramChatId,
       utcOffsetMinutes,
@@ -548,6 +574,15 @@ export function useLifeOSData(
 
     if (patch.nextSendAt) {
       payload.nextSendAt = Timestamp.fromDate(patch.nextSendAt);
+    }
+    if (patch.nextCharacterId) {
+      payload.nextCharacterId = patch.nextCharacterId;
+    }
+    if (patch.remainingSends !== undefined) {
+      payload.remainingSends = patch.remainingSends.map((slot) => ({
+        sendAt: Timestamp.fromDate(slot.sendAt),
+        characterId: slot.characterId,
+      }));
     }
 
     await setDoc(doc(db, 'quoteSubscriptions', uid), payload, { merge: true });

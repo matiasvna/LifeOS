@@ -106,12 +106,19 @@ export type ReminderInput = {
   recurrence: ReminderRecurrence;
 };
 
+export interface ScheduledQuoteSlot {
+  sendAt: Date;
+  characterId: string;
+}
+
 export interface QuoteSubscription {
   enabled: boolean;
   characters: string[];
   telegramChatId: string;
   utcOffsetMinutes: number;
   nextSendAt: Date | null;
+  nextCharacterId?: string;
+  remainingSends: ScheduledQuoteSlot[];
   lastQuoteId?: string;
   lastSentAt?: Date | null;
 }

@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import quotesCatalog from '../../../../shared/quotes.json';
 import { formatLocalDateTime, isSameLocalDay } from '../lib/dates';
-import type { QuoteSubscription } from '../types';
+import type { QuoteSubscription, ScheduledQuoteSlot } from '../types';
 
 interface QuoteCharacter {
   id: string;
@@ -28,6 +28,11 @@ interface QuoteItem {
 
 const CHARACTERS = quotesCatalog.characters as QuoteCharacter[];
 const QUOTES = quotesCatalog.quotes as QuoteItem[];
+
+const DAILY_QUOTES_COUNT = 3;
+const WINDOW_START_MIN = 10 * 60; // 10:00 local
+const WINDOW_END_MIN = 23 * 60; // 23:00 local
+const MIN_GAP_MINUTES = 60; // >= 1 hour between sends
 
 const ACCENT_DOT: Record<QuoteCharacter['accent'], string> = {
   emerald: 'bg-emerald-500 dark:bg-emerald-400',
@@ -49,34 +54,89 @@ interface QuotesViewProps {
     enabled: boolean;
     characters: string[];
     nextSendAt?: Date | null;
+    nextCharacterId?: string;
+    remainingSends?: ScheduledQuoteSlot[];
   }) => Promise<void>;
   onOpenTelegramSettings: () => void;
 }
 
+function shuffle<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function pickDailyCharacters(selectedIds: string[], count: number): string[] {
+  const pool =
+    selectedIds.length > 0 ? selectedIds : CHARACTERS.map((c) => c.id);
+  if (pool.length >= count) {
+    return shuffle(pool).slice(0, count);
+  }
+  const result = shuffle(pool);
+  while (result.length < count) {
+    const prev = result[result.length - 1];
+    const candidates = pool.length > 1 ? pool.filter((id) => id !== prev) : pool;
+    result.push(candidates[Math.floor(Math.random() * candidates.length)]);
+  }
+  return shuffle(result);
+}
+
+function pickRandomMinutesWithMinGap(
+  count: number,
+  startMin: number,
+  endMin: number,
+  minGap: number
+): number[] {
+  if (count <= 0) return [];
+  const effectiveSpan = endMin - startMin - (count - 1) * minGap;
+  if (effectiveSpan < 0) {
+    return [startMin + Math.floor(Math.random() * Math.max(1, endMin - startMin + 1))];
+  }
+  const raw = Array.from({ length: count }, () =>
+    Math.floor(Math.random() * (effectiveSpan + 1))
+  ).sort((a, b) => a - b);
+  return raw.map((val, idx) => startMin + val + idx * minGap);
+}
+
 /**
- * Picks a random local timestamp between 10:00 and 23:00.
- * If today is still before 22:45 local, schedules randomly within the remaining window today;
- * otherwise schedules randomly between 10:00 and 23:00 tomorrow.
+ * Generates an organic multi-slot schedule (up to 3 quotes) between 10:00 and 23:00
+ * with >= 60 minutes separation and 1 quote per character in random order.
  */
-function pickInitialRandomSendDate(): Date {
+function buildInitialSchedule(selectedCharacters: string[]): ScheduledQuoteSlot[] {
   const now = new Date();
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
-  const target = new Date(now);
-  target.setSeconds(0, 0);
+  const baseDay = new Date(now);
+  baseDay.setHours(0, 0, 0, 0);
 
-  let minMinute = 10 * 60; // 10:00
-  const maxMinute = 23 * 60; // 23:00
+  let startMin = WINDOW_START_MIN;
+  let slotsToSchedule = DAILY_QUOTES_COUNT;
 
   if (currentMinutes < 22 * 60 + 45) {
-    minMinute = Math.max(minMinute, currentMinutes + 2);
+    startMin = Math.max(WINDOW_START_MIN, currentMinutes + 2);
+    const availableSpan = WINDOW_END_MIN - startMin;
+    // Fit as many of the 3 daily slots as can maintain >= 60 min gap today
+    const maxFittable = Math.floor(availableSpan / MIN_GAP_MINUTES) + 1;
+    slotsToSchedule = Math.max(1, Math.min(DAILY_QUOTES_COUNT, maxFittable));
   } else {
-    target.setDate(target.getDate() + 1);
+    baseDay.setDate(baseDay.getDate() + 1);
   }
 
-  const range = maxMinute - minMinute + 1;
-  const randomMinute = minMinute + Math.floor(Math.random() * range);
-  target.setHours(Math.floor(randomMinute / 60), randomMinute % 60, 0, 0);
-  return target;
+  const minutes = pickRandomMinutesWithMinGap(
+    slotsToSchedule,
+    startMin,
+    WINDOW_END_MIN,
+    MIN_GAP_MINUTES
+  );
+  const chars = pickDailyCharacters(selectedCharacters, minutes.length);
+
+  return minutes.map((m, i) => {
+    const sendAt = new Date(baseDay);
+    sendAt.setHours(Math.floor(m / 60), m % 60, 0, 0);
+    return { sendAt, characterId: chars[i] };
+  });
 }
 
 export function QuotesView({
@@ -98,7 +158,6 @@ export function QuotesView({
   const [saving, setSaving] = useState(false);
   const [testQueued, setTestQueued] = useState(false);
 
-  // Local quote preview explorer
   const [previewIdx, setPreviewIdx] = useState<number>(() =>
     Math.floor(Math.random() * QUOTES.length)
   );
@@ -133,15 +192,21 @@ export function QuotesView({
     setTestQueued(false);
     try {
       const nextEnabled = !enabled;
-      const needsSchedule =
-        nextEnabled &&
-        (!subscription?.nextSendAt ||
-          subscription.nextSendAt.getTime() <= Date.now());
-      await onSaveSubscription({
-        enabled: nextEnabled,
-        characters: selectedCharacters,
-        nextSendAt: needsSchedule ? pickInitialRandomSendDate() : undefined,
-      });
+      if (nextEnabled) {
+        const slots = buildInitialSchedule(selectedCharacters);
+        await onSaveSubscription({
+          enabled: true,
+          characters: selectedCharacters,
+          nextSendAt: slots[0]?.sendAt ?? null,
+          nextCharacterId: slots[0]?.characterId,
+          remainingSends: slots.slice(1),
+        });
+      } else {
+        await onSaveSubscription({
+          enabled: false,
+          characters: selectedCharacters,
+        });
+      }
     } finally {
       setSaving(false);
     }
@@ -152,7 +217,7 @@ export function QuotesView({
     const isSelected = selectedCharacters.includes(characterId);
     let nextChars: string[];
     if (isSelected) {
-      if (selectedCharacters.length === 1) return; // keep at least 1 selected
+      if (selectedCharacters.length === 1) return;
       nextChars = selectedCharacters.filter((id) => id !== characterId);
     } else {
       nextChars = [...selectedCharacters, characterId];
@@ -160,14 +225,21 @@ export function QuotesView({
 
     setSaving(true);
     try {
-      await onSaveSubscription({
-        enabled,
-        characters: nextChars,
-        nextSendAt:
-          enabled && !subscription?.nextSendAt
-            ? pickInitialRandomSendDate()
-            : undefined,
-      });
+      if (enabled) {
+        const slots = buildInitialSchedule(nextChars);
+        await onSaveSubscription({
+          enabled: true,
+          characters: nextChars,
+          nextSendAt: slots[0]?.sendAt ?? null,
+          nextCharacterId: slots[0]?.characterId,
+          remainingSends: slots.slice(1),
+        });
+      } else {
+        await onSaveSubscription({
+          enabled: false,
+          characters: nextChars,
+        });
+      }
     } finally {
       setSaving(false);
     }
@@ -181,10 +253,45 @@ export function QuotesView({
     }
     setSaving(true);
     try {
+      const now = new Date();
+      // Keep any future scheduled slots today, or build a fresh schedule for after this test
+      const existingFuture: ScheduledQuoteSlot[] = [];
+      if (
+        subscription?.nextSendAt &&
+        subscription.nextSendAt.getTime() > now.getTime() + 5 * 60_000 &&
+        subscription.nextCharacterId
+      ) {
+        existingFuture.push({
+          sendAt: subscription.nextSendAt,
+          characterId: subscription.nextCharacterId,
+        });
+      }
+      if (subscription?.remainingSends) {
+        subscription.remainingSends.forEach((s) => {
+          if (s.sendAt.getTime() > now.getTime() + 5 * 60_000) {
+            existingFuture.push(s);
+          }
+        });
+      }
+
+      const fallbackSlots =
+        existingFuture.length > 0
+          ? existingFuture
+          : buildInitialSchedule(selectedCharacters).filter(
+              (s) => s.sendAt.getTime() > now.getTime() + 5 * 60_000
+            );
+
+      const randomChar =
+        selectedCharacters[
+          Math.floor(Math.random() * selectedCharacters.length)
+        ];
+
       await onSaveSubscription({
         enabled: true,
         characters: selectedCharacters,
-        nextSendAt: new Date(),
+        nextSendAt: now,
+        nextCharacterId: randomChar,
+        remainingSends: fallbackSlots,
       });
       setTestQueued(true);
     } finally {
@@ -196,17 +303,25 @@ export function QuotesView({
     if (!enabled) return 'Envío diario pausado';
     if (testQueued) return 'Frase en cola · llega a Telegram en ~1 min';
     if (!subscription?.nextSendAt) {
-      return 'Activo · 1 frase aleatoria entre 10:00 y 23:00';
+      return 'Activo · 3 frases diarias aleatorias (10:00–23:00)';
     }
+
     const now = new Date();
+    const totalPendingToday =
+      (isSameLocalDay(subscription.nextSendAt, now) ? 1 : 0) +
+      subscription.remainingSends.filter((s) => isSameLocalDay(s.sendAt, now))
+        .length;
+
     if (subscription.nextSendAt.getTime() <= now.getTime() + 90_000) {
       return 'Envío inminente (~1 min)';
     }
-    if (isSameLocalDay(subscription.nextSendAt, now)) {
-      return 'Próxima frase: hoy en horario aleatorio (10:00–23:00)';
+    if (totalPendingToday > 0) {
+      return `Quedan ${totalPendingToday} ${
+        totalPendingToday === 1 ? 'frase programada' : 'frases programadas'
+      } para hoy`;
     }
-    return 'Próxima frase: mañana en horario aleatorio (10:00–23:00)';
-  }, [enabled, testQueued, subscription?.nextSendAt]);
+    return 'Próxima tanda: 3 frases aleatorias mañana (10:00–23:00)';
+  }, [enabled, testQueued, subscription]);
 
   return (
     <div className="space-y-6">
@@ -217,8 +332,8 @@ export function QuotesView({
             Frases diarias
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
-            1 frase al día en horario aleatorio entre las 10:00 y 23:00 por
-            Telegram
+            3 frases al día en horarios aleatorios entre las 10:00 y 23:00 (mín.
+            1 h entre sí) por Telegram
           </p>
         </div>
 
@@ -274,7 +389,7 @@ export function QuotesView({
             Personajes activos ({selectedCharacters.length}/{CHARACTERS.length})
           </h2>
           <span className="text-[11px] text-zinc-500">
-            {activePool.length} frases en rotación
+            {activePool.length} frases en rotación · 1 por personaje cada día
           </span>
         </div>
 
@@ -334,7 +449,6 @@ export function QuotesView({
 
       {/* Telegram Preview & Status */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Realistic Telegram Message Preview */}
         <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/80 p-5 shadow-sm dark:shadow-none flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500">
@@ -351,7 +465,6 @@ export function QuotesView({
             </button>
           </div>
 
-          {/* Styled Telegram bubble preview */}
           <div className="rounded-2xl rounded-tl-md bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800/90 p-4 space-y-3">
             <p className="text-xs text-zinc-800 dark:text-zinc-200">
               <strong className="font-semibold">
@@ -380,7 +493,6 @@ export function QuotesView({
           </div>
         </div>
 
-        {/* Schedule Status & Instant Test */}
         <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800/80 p-5 shadow-sm dark:shadow-none flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
@@ -392,8 +504,10 @@ export function QuotesView({
               <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
                 {scheduleSummary}
               </p>
-              <p className="text-[11px] text-zinc-500">
-                Ventana local: 10:00 a 23:00 · Sin repetir la frase anterior.
+              <p className="text-[11px] text-zinc-500 leading-relaxed">
+                3 envíos diarios entre 10:00 y 23:00 en orden y horarios
+                aleatorios (separación mínima de 1 hora, 1 frase de cada
+                personaje).
               </p>
               {subscription?.lastSentAt && (
                 <p className="text-[11px] text-zinc-400 dark:text-zinc-500 pt-1">
@@ -417,8 +531,8 @@ export function QuotesView({
                   : 'Recibir una frase ahora (~1 min)'}
               </button>
               <p className="text-[11px] text-center text-zinc-500">
-                Usa el mismo bot de Telegram; luego reprograma automáticamente
-                para mañana.
+                Envía una de prueba ahora manteniendo tus horarios aleatorios
+                del día.
               </p>
             </div>
           )}
