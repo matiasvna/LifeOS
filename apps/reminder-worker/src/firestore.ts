@@ -1,4 +1,5 @@
 import type {
+  QuoteSubscriptionDocument,
   ReminderChannel,
   ReminderDocument,
   ReminderRecurrence,
@@ -11,6 +12,9 @@ interface FirestoreValue {
   timestampValue?: string;
   booleanValue?: boolean;
   integerValue?: string;
+  arrayValue?: {
+    values?: FirestoreValue[];
+  };
 }
 
 interface FirestoreRawDocument {
@@ -181,6 +185,139 @@ export async function patchReminderState(
     fieldPaths.push('triggerAt');
     fields.triggerAt = { timestampValue: updates.triggerAt };
   }
+
+  const maskParams = fieldPaths
+    .map((fp) => `updateMask.fieldPaths=${encodeURIComponent(fp)}`)
+    .join('&');
+
+  const url = `https://firestore.googleapis.com/v1/${documentPath}?${maskParams}`;
+
+  const response = await fetch(url, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ fields }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(
+      `Firestore PATCH failed for ${documentPath} (${response.status}): ${errorText}`
+    );
+  }
+}
+
+function parseQuoteSubscription(
+  doc: FirestoreRawDocument
+): QuoteSubscriptionDocument {
+  const fields = doc.fields ?? {};
+  const id = doc.name.split('/').pop() ?? '';
+  const characters =
+    fields.characters?.arrayValue?.values
+      ?.map((v) => v.stringValue)
+      .filter((v): v is string => Boolean(v)) ?? [];
+
+  const parsedOffset = Number(fields.utcOffsetMinutes?.integerValue ?? '-180');
+
+  return {
+    id,
+    documentPath: doc.name,
+    userId: fields.userId?.stringValue ?? id,
+    enabled: Boolean(fields.enabled?.booleanValue),
+    characters,
+    telegramChatId: fields.telegramChatId?.stringValue ?? '',
+    utcOffsetMinutes: Number.isFinite(parsedOffset) ? parsedOffset : -180,
+    nextSendAt: fields.nextSendAt?.timestampValue ?? new Date().toISOString(),
+    lastQuoteId: fields.lastQuoteId?.stringValue,
+  };
+}
+
+/**
+ * Queries `quoteSubscriptions` where enabled == true AND nextSendAt <= nowIsoUtc.
+ * Requires composite index: quoteSubscriptions (enabled ASC, nextSendAt ASC).
+ */
+export async function queryDueQuoteSubscriptions(
+  projectId: string,
+  accessToken: string,
+  nowIsoUtc: string
+): Promise<QuoteSubscriptionDocument[]> {
+  const url = `${getDocumentsBaseUrl(projectId)}:runQuery`;
+
+  const payload = {
+    structuredQuery: {
+      from: [{ collectionId: 'quoteSubscriptions' }],
+      where: {
+        compositeFilter: {
+          op: 'AND',
+          filters: [
+            {
+              fieldFilter: {
+                field: { fieldPath: 'enabled' },
+                op: 'EQUAL',
+                value: { booleanValue: true },
+              },
+            },
+            {
+              fieldFilter: {
+                field: { fieldPath: 'nextSendAt' },
+                op: 'LESS_THAN_OR_EQUAL',
+                value: { timestampValue: nowIsoUtc },
+              },
+            },
+          ],
+        },
+      },
+      orderBy: [
+        {
+          field: { fieldPath: 'nextSendAt' },
+          direction: 'ASCENDING',
+        },
+      ],
+      limit: 50,
+    },
+  };
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(
+      `Firestore quoteSubscriptions :runQuery failed (${response.status}): ${errorText}`
+    );
+  }
+
+  const rows = (await response.json()) as RunQueryRow[];
+  return rows
+    .filter((row): row is { document: FirestoreRawDocument } =>
+      Boolean(row.document)
+    )
+    .map((row) => parseQuoteSubscription(row.document));
+}
+
+export async function patchQuoteSubscription(
+  accessToken: string,
+  documentPath: string,
+  updates: {
+    nextSendAt: string;
+    lastQuoteId: string;
+    lastSentAt: string;
+  }
+): Promise<void> {
+  const fieldPaths = ['nextSendAt', 'lastQuoteId', 'lastSentAt'];
+  const fields: Record<string, FirestoreValue> = {
+    nextSendAt: { timestampValue: updates.nextSendAt },
+    lastQuoteId: { stringValue: updates.lastQuoteId },
+    lastSentAt: { timestampValue: updates.lastSentAt },
+  };
 
   const maskParams = fieldPaths
     .map((fp) => `updateMask.fieldPaths=${encodeURIComponent(fp)}`)

@@ -1,19 +1,24 @@
 import { getFirestoreAccessToken } from './auth';
 import {
   computeNextTriggerAt,
+  patchQuoteSubscription,
   patchReminderState,
+  queryDueQuoteSubscriptions,
   queryDueReminders,
 } from './firestore';
 import { dispatchReminder } from './notifiers';
+import {
+  computeNextDailyQuoteUtc,
+  pickRandomQuote,
+  sendDailyQuoteViaTelegram,
+} from './quotes';
 import type { Env, ProcessSummary } from './types';
 
 /**
- * Core reminder processing pipeline:
+ * Core processing pipeline (runs every 1 minute):
  * 1. Authenticate via RS256 JWT -> OAuth2 access_token
- * 2. Query Firestore for PENDING reminders with triggerAt <= NOW_UTC
- * 3. Early exit if none found
- * 4. Anti-spam idempotency: PATCH Firestore document BEFORE dispatching
- * 5. Dispatch notifications via Resend / Telegram
+ * 2. Process due Reminders (idempotent PATCH first, then Email/Telegram dispatch)
+ * 3. Process due Daily Quote Subscriptions (random 10:00-23:00 local window via Telegram)
  */
 export async function processDueReminders(env: Env): Promise<ProcessSummary> {
   const now = new Date();
@@ -25,6 +30,8 @@ export async function processDueReminders(env: Env): Promise<ProcessSummary> {
     processed: 0,
     dispatched: 0,
     failed: 0,
+    quotesFound: 0,
+    quotesSent: 0,
     errors: [],
   };
 
@@ -32,10 +39,10 @@ export async function processDueReminders(env: Env): Promise<ProcessSummary> {
     throw new Error('Missing FIREBASE_PROJECT_ID environment variable.');
   }
 
-  // 1. Auth
+  // 1. Auth (shared OAuth2 token for both queries)
   const accessToken = await getFirestoreAccessToken(env);
 
-  // 2. Query due reminders
+  // 2. Reminders
   const dueReminders = await queryDueReminders(
     env.FIREBASE_PROJECT_ID,
     accessToken,
@@ -44,12 +51,6 @@ export async function processDueReminders(env: Env): Promise<ProcessSummary> {
 
   summary.found = dueReminders.length;
 
-  // 3. Early exit
-  if (dueReminders.length === 0) {
-    return summary;
-  }
-
-  // 4 & 5. Idempotent PATCH first, then dispatch
   for (const reminder of dueReminders) {
     try {
       if (reminder.recurrence === 'NONE') {
@@ -81,7 +82,6 @@ export async function processDueReminders(env: Env): Promise<ProcessSummary> {
         summary.failed += 1;
         summary.errors.push({ reminderId: reminder.id, error: errorMessage });
 
-        // Mark one-off reminder as FAILED so user sees delivery issue without spam loops
         if (reminder.recurrence === 'NONE') {
           await patchReminderState(accessToken, reminder.documentPath, {
             status: 'FAILED',
@@ -96,6 +96,56 @@ export async function processDueReminders(env: Env): Promise<ProcessSummary> {
     }
   }
 
+  // 3. Daily Random-Time Quotes via Telegram
+  try {
+    const dueQuotes = await queryDueQuoteSubscriptions(
+      env.FIREBASE_PROJECT_ID,
+      accessToken,
+      nowIsoUtc
+    );
+    summary.quotesFound = dueQuotes.length;
+
+    for (const sub of dueQuotes) {
+      if (!sub.telegramChatId || sub.characters.length === 0) continue;
+
+      const picked = pickRandomQuote(sub.characters, sub.lastQuoteId);
+      if (!picked) continue;
+
+      const nextSendAt = computeNextDailyQuoteUtc(sub.utcOffsetMinutes, now);
+
+      try {
+        // Idempotent PATCH first so it never sends twice
+        await patchQuoteSubscription(accessToken, sub.documentPath, {
+          nextSendAt,
+          lastQuoteId: picked.quote.id,
+          lastSentAt: nowIsoUtc,
+        });
+
+        await sendDailyQuoteViaTelegram(
+          env,
+          sub.telegramChatId,
+          picked.quote,
+          picked.character
+        );
+        summary.quotesSent += 1;
+      } catch (quoteErr) {
+        const errorMessage =
+          quoteErr instanceof Error ? quoteErr.message : String(quoteErr);
+        summary.failed += 1;
+        summary.errors.push({
+          reminderId: `quote:${sub.id}`,
+          error: errorMessage,
+        });
+      }
+    }
+  } catch (quotesQueryErr) {
+    const errorMessage =
+      quotesQueryErr instanceof Error
+        ? quotesQueryErr.message
+        : String(quotesQueryErr);
+    summary.errors.push({ reminderId: 'quotes:query', error: errorMessage });
+  }
+
   return summary;
 }
 
@@ -108,12 +158,12 @@ export default {
     ctx.waitUntil(
       processDueReminders(env)
         .then((summary) => {
-          if (summary.found > 0) {
-            console.log('[LifeOS Reminder Worker]', JSON.stringify(summary));
+          if (summary.found > 0 || summary.quotesFound > 0) {
+            console.log('[LifeOS Worker]', JSON.stringify(summary));
           }
         })
         .catch((err) => {
-          console.error('[LifeOS Reminder Worker] Fatal error:', err);
+          console.error('[LifeOS Worker] Fatal error:', err);
         })
     );
   },
@@ -129,7 +179,6 @@ export default {
       });
     }
 
-    // Optional manual trigger endpoint for local development/testing
     if (url.pathname === '/trigger') {
       if (env.ENABLE_DEV_TRIGGER !== 'true') {
         return Response.json(

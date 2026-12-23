@@ -106,9 +106,20 @@ export type ReminderInput = {
   recurrence: ReminderRecurrence;
 };
 
+export interface QuoteSubscription {
+  enabled: boolean;
+  characters: string[];
+  telegramChatId: string;
+  utcOffsetMinutes: number;
+  nextSendAt: Date | null;
+  lastQuoteId?: string;
+  lastSentAt?: Date | null;
+}
+
 export type NavSection =
   | 'overview'
   | 'tasks'
   | 'calendar'
   | 'notes'
-  | 'reminders';
+  | 'reminders'
+  | 'quotes';

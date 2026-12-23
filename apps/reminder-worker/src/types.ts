@@ -42,11 +42,25 @@ export interface ReminderDocument {
   createdAt?: string;
 }
 
+export interface QuoteSubscriptionDocument {
+  id: string;
+  documentPath: string;
+  userId: string;
+  enabled: boolean;
+  characters: string[];
+  telegramChatId: string;
+  utcOffsetMinutes: number; // e.g. -180 for UTC-3
+  nextSendAt: string; // ISO 8601 UTC
+  lastQuoteId?: string;
+}
+
 export interface ProcessSummary {
   checkedAtUtc: string;
   found: number;
   processed: number;
   dispatched: number;
   failed: number;
+  quotesFound: number;
+  quotesSent: number;
   errors: Array<{ reminderId: string; error: string }>;
 }

@@ -35,6 +35,11 @@ service cloud.firestore {
       allow read, write: if isAllowedUser() && request.auth.uid == userId;
     }
 
+    // Per-user daily quote subscription (root collection for single Worker Cron query)
+    match /quoteSubscriptions/{userId} {
+      allow read, write: if isAllowedUser() && request.auth.uid == userId;
+    }
+
     // Root reminders collection (enables single Cron query by Cloudflare Worker).
     // Strictly isolated by userId and locked to the user's own verified email.
     match /reminders/{reminderId} {

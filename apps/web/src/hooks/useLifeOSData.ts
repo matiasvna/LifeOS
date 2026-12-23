@@ -19,6 +19,7 @@ import type {
   FolderColor,
   Note,
   NoteInput,
+  QuoteSubscription,
   Reminder,
   ReminderInput,
   Subtask,
@@ -170,6 +171,8 @@ export function useLifeOSData(
   const [notes, setNotes] = useState<Note[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [telegramChatId, setTelegramChatId] = useState<string>('');
+  const [quoteSubscription, setQuoteSubscription] =
+    useState<QuoteSubscription | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -183,6 +186,7 @@ export function useLifeOSData(
       setNotes([]);
       setReminders([]);
       setTelegramChatId('');
+      setQuoteSubscription(null);
       setLoading(false);
       return;
     }
@@ -194,6 +198,13 @@ export function useLifeOSData(
       setNotes(preview.notes);
       setReminders(preview.reminders);
       setTelegramChatId('');
+      setQuoteSubscription({
+        enabled: true,
+        characters: ['splinter', 'batman', 'iroh'],
+        telegramChatId: '',
+        utcOffsetMinutes: -new Date().getTimezoneOffset(),
+        nextSendAt: null,
+      });
       setSyncError(null);
       setLoading(false);
       return;
@@ -308,6 +319,34 @@ export function useLifeOSData(
       () => undefined
     );
 
+    const unsubQuotes = onSnapshot(
+      doc(db, 'quoteSubscriptions', uid),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          setQuoteSubscription({
+            enabled: Boolean(data.enabled),
+            characters: Array.isArray(data.characters)
+              ? data.characters.map(String)
+              : ['splinter', 'batman', 'iroh'],
+            telegramChatId: data.telegramChatId
+              ? String(data.telegramChatId)
+              : '',
+            utcOffsetMinutes:
+              typeof data.utcOffsetMinutes === 'number'
+                ? data.utcOffsetMinutes
+                : -new Date().getTimezoneOffset(),
+            nextSendAt: toDate(data.nextSendAt),
+            lastQuoteId: data.lastQuoteId ? String(data.lastQuoteId) : undefined,
+            lastSentAt: toDate(data.lastSentAt),
+          });
+        } else {
+          setQuoteSubscription(null);
+        }
+      },
+      () => undefined
+    );
+
     const unsubReminders = onSnapshot(
       remindersQuery,
       (snapshot) => {
@@ -348,6 +387,7 @@ export function useLifeOSData(
       unsubTasks();
       unsubNotes();
       unsubSettings();
+      unsubQuotes();
       unsubReminders();
     };
   }, [enabled, demoMode, uid]);
@@ -463,14 +503,54 @@ export function useLifeOSData(
   // --- USER NOTIFICATION SETTINGS ---
   const saveTelegramChatId = async (chatId: string) => {
     if (demoMode || !db || !uid) return;
+    const cleaned = chatId.trim();
     await setDoc(
       doc(db, 'users', uid, 'settings', 'notifications'),
       {
-        telegramChatId: chatId.trim(),
+        telegramChatId: cleaned,
         updatedAt: Timestamp.fromDate(new Date()),
       },
       { merge: true }
     );
+
+    // Keep quoteSubscription's telegramChatId in sync if it exists
+    if (quoteSubscription) {
+      await setDoc(
+        doc(db, 'quoteSubscriptions', uid),
+        {
+          telegramChatId: cleaned,
+          enabled: cleaned ? quoteSubscription.enabled : false,
+          updatedAt: Timestamp.fromDate(new Date()),
+        },
+        { merge: true }
+      );
+    }
+  };
+
+  // --- DAILY QUOTES SUBSCRIPTION ---
+  const saveQuoteSubscription = async (patch: {
+    enabled: boolean;
+    characters: string[];
+    nextSendAt?: Date | null;
+  }) => {
+    if (demoMode || !db || !uid) return;
+    const utcOffsetMinutes = -new Date().getTimezoneOffset();
+    const now = new Date();
+
+    const payload: Record<string, unknown> = {
+      userId: uid,
+      enabled: patch.enabled && Boolean(telegramChatId) && patch.characters.length > 0,
+      characters: patch.characters,
+      telegramChatId,
+      utcOffsetMinutes,
+      updatedAt: Timestamp.fromDate(now),
+    };
+
+    if (patch.nextSendAt) {
+      payload.nextSendAt = Timestamp.fromDate(patch.nextSendAt);
+    }
+
+    await setDoc(doc(db, 'quoteSubscriptions', uid), payload, { merge: true });
   };
 
   // --- REMINDERS CRUD ---
@@ -531,9 +611,11 @@ export function useLifeOSData(
     notes,
     reminders,
     telegramChatId,
+    quoteSubscription,
     loading,
     syncError,
     saveTelegramChatId,
+    saveQuoteSubscription,
     createFolder,
     deleteFolder,
     createTask,

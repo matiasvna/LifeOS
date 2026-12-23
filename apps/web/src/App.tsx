@@ -9,6 +9,7 @@ import {
   Lock,
   LogOut,
   Moon,
+  Quote,
   Search,
   Send,
   Shield,
@@ -22,6 +23,7 @@ import { LifeOSLogo } from './components/LifeOSLogo';
 import { LoginScreen } from './components/LoginScreen';
 import { NotesView } from './components/NotesView';
 import { OverviewView } from './components/OverviewView';
+import { QuotesView } from './components/QuotesView';
 import {
   RemindersView,
   type ReminderPreset,
@@ -36,13 +38,15 @@ import type { NavSection, Reminder, Task } from './types';
 const NAV_ITEMS: Array<{
   id: NavSection;
   label: string;
+  mobileLabel?: string;
   icon: typeof LayoutDashboard;
 }> = [
   { id: 'overview', label: 'Inicio', icon: LayoutDashboard },
   { id: 'tasks', label: 'Tareas', icon: CheckSquare },
-  { id: 'calendar', label: 'Calendario', icon: CalendarIcon },
+  { id: 'calendar', label: 'Calendario', mobileLabel: 'Agenda', icon: CalendarIcon },
   { id: 'notes', label: 'Notas', icon: FileText },
   { id: 'reminders', label: 'Avisos', icon: Bell },
+  { id: 'quotes', label: 'Frases', icon: Quote },
 ];
 
 export default function App() {
@@ -499,15 +503,25 @@ export default function App() {
               onDelete={data.deleteReminder}
             />
           )}
+
+          {section === 'quotes' && (
+            <QuotesView
+              subscription={data.quoteSubscription}
+              telegramChatId={data.telegramChatId}
+              readOnly={authState.demoMode}
+              onSaveSubscription={data.saveQuoteSubscription}
+              onOpenTelegramSettings={() => setTelegramModalOpen(true)}
+            />
+          )}
         </div>
       </main>
 
       {/* Mobile Native-Style Bottom Navigation Bar */}
       <nav
         aria-label="Navegación móvil"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#111113]/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800/80 px-2 pt-2 pb-safe transition-colors"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#111113]/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800/80 px-1.5 pt-2 pb-safe transition-colors"
       >
-        <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
+        <div className="grid grid-cols-6 gap-0.5 max-w-md mx-auto">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = section === item.id;
@@ -523,11 +537,11 @@ export default function App() {
                 }`}
               >
                 <Icon className="w-5 h-5" />
-                <span className="text-[10px] font-medium mt-1">
-                  {item.label}
+                <span className="text-[10px] font-medium mt-1 truncate">
+                  {item.mobileLabel ?? item.label}
                 </span>
                 {item.id === 'reminders' && pendingRemindersCount > 0 && (
-                  <span className="absolute top-1 right-3 w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
+                  <span className="absolute top-1 right-2 w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
                 )}
               </button>
             );
